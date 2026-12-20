@@ -1,217 +1,73 @@
 import assert from "node:assert/strict";
-
-import { CATEGORY_CATALOG, getDictionaryLabel } from "../js/catalogs.js";
-import { PREDICATE_SCOPES, REVEAL_TYPES, TEXT_BINDING_SOURCES, VISIBILITY_TYPES } from "../js/constants.js";
-import { createEmptyDraft, createPredicate, createSecondaryIntention, createSecondarySlot, createTextBinding } from "../js/draft.js";
-import { buildExportArtifacts, getLocKeysForIntentions } from "../js/exporters.js";
+import { existsSync, readFileSync } from "node:fs";
+import { sample, roundTrip } from "./helpers.js";
+import { addIntention, createCondition } from "../js/draft.js";
+import { importScenario, readScenarios } from "../js/importers.js";
+import { buildExportArtifacts } from "../js/exporters.js";
 import { validateDraft } from "../js/validation.js";
+import { editorView, errorHint } from "../js/view.js";
 
-const results = [];
-
-function run(name, callback) {
-  try {
-    callback();
-    results.push({ name, ok: true });
-  } catch (error) {
-    results.push({ name, ok: false, error });
+const draft = sample(2);
+const [owner, other] = draft.slots;
+other.preEntries.push({ ...createCondition("preEntries","DepartmentField"), source: "owner" });
+Object.assign(addIntention(draft,owner).text,{name:"Alternative", description:"{ participant1-name }"});
+const validation = validateDraft(draft);
+assert.ok(validation.canFtl);
+assert.deepEqual(buildExportArtifacts(roundTrip(draft)),buildExportArtifacts(draft));
+for (const locale of ["ru","en"]) {
+  const html = editorView({draft,locale,theme:"light",validation,collapsed:new Set()});
+  assert.match(html, /data-action="settings" aria-haspopup="dialog"/);
+  assert.ok(html.includes(locale === "ru" ? "Настройки" : "Settings"));
+  assert.doesNotMatch(html, /data-action="(?:theme|locale)"/);
+  assert.equal(html.match(/role="tablist"/g).length,2);
+  assert.equal(html.match(/role="tab"/g).length,3);
+  assert.deepEqual([...html.matchAll(/data-tab-hint="([^"]+)"/g)].map(m => m[1]),
+    Array(3).fill(locale === "ru" ? "Вероятность выпадения" : "Selection probability"));
+  assert.equal(html.match(/class="error-count" role="img" title="" hidden/g).length,5);
+  for (const [, header] of html.matchAll(/<div class="slot-header">([\s\S]*?)<\/div>/g)) {
+    assert.doesNotMatch(header, /class="count"/);
+    assert.match(header, /class="error-count"/);
   }
+  assert.deepEqual([...html.matchAll(/data-action="token" data-field="(\w+)"/g)].map(match => match[1]),
+    ["description", "infoMaterials", "description", "infoMaterials"]);
+  assert.ok(html.includes("50%") && html.includes("100%"));
+  assert.ok(!html.includes("undefined"));
+
+  const invalid = sample();
+  const slot = invalid.slots[0];
+  const first = slot.intentions[0];
+  first.text.name = first.text.description = "";
+  addIntention(invalid, slot);
+  const errors = validateDraft(invalid,locale).errors;
+  const hint = errorHint(locale,errors,"slot");
+  const heading = locale === "ru" ? "Ошибки" : "Errors";
+  assert.equal(hint.split("\n")[0], heading);
+  assert.ok(hint.includes(errors[0].path));
+  assert.ok(hint.endsWith(locale === "ru" ? "Ещё ошибок – 1" : "Additional errors – 1"));
+  const tabHint = errorHint(locale,errors.filter(e => e.item === first.uid),"tab");
+  assert.equal(tabHint.split("\n")[0], heading);
+  assert.ok(tabHint.includes(errors[1].message));
+  assert.equal(errorHint(locale,[],"tab"),"");
 }
+console.log("PASS independent slot tabs, RU/EN error hints and YAML + FTL round trip");
 
-run("base draft passes", () => {
-  const result = validateDraft(createEmptyDraft());
-  assert.equal(result.errors.length, 0);
-  assert.deepEqual(result.slotBuildOrder, ["owner"]);
-});
-
-run("category catalog matches requirements set", () => {
-  assert.deepEqual(
-    CATEGORY_CATALOG.map(item => item.id),
-    ["personal", "social", "professional", "conflict", "criminal", "sabotage", "antag", "events", "admin"]
-  );
-});
-
-run("candidate dictionary labels expose translated values", () => {
-  const captain = getDictionaryLabel("jobs", "Captain");
-  assert.deepEqual(captain, {
-    ru: "Captain · Капитан",
-    en: "Captain"
-  });
-
-  const engineering = getDictionaryLabel("departments", "Engineering");
-  assert.deepEqual(engineering, {
-    ru: "Engineering · Инженерный",
-    en: "Engineering"
-  });
-
-  const objective = getDictionaryLabel("objectiveTypes", "KillRandomPersonObjective");
-  assert.deepEqual(objective, {
-    ru: "KillRandomPersonObjective · Устранить случайного персонажа",
-    en: "Kill random person objective"
-  });
-});
-
-run("round dictionaries expose localized labels", () => {
-  const gameMode = getDictionaryLabel("gameModes", "Nukeops");
-  assert.deepEqual(gameMode, {
-    ru: "Nukeops · Ядерные оперативники",
-    en: "Nuclear Operatives"
-  });
-
-  const eventTag = getDictionaryLabel("eventTags", "Halloween");
-  assert.deepEqual(eventTag, {
-    ru: "Halloween · Хэллоуин",
-    en: "Halloween"
-  });
-});
-
-run("bindToSlot and allowSameActorAs conflict", () => {
-  const draft = createEmptyDraft();
-  const secondary = createSecondaryIntention();
-  secondary.id = "IntentionPartner";
-  secondary.name = "Партнёр";
-  secondary.description = "Вторая роль.";
-  draft.secondaryIntentions.push(secondary);
-  const slot = createSecondarySlot();
-  slot.slotId = "partner";
-  slot.intentionId = secondary.id;
-  slot.bindToSlot = "owner";
-  slot.allowSameActorAs = ["owner"];
-  draft.secondarySlots.push(slot);
-  const result = validateDraft(draft);
-  assert.ok(result.errors.some(item => item.code === "bind-and-allow-same-actor"));
-});
-
-run("slotBuildOrder respects dependency chain", () => {
-  const draft = createEmptyDraft();
-  const partnerIntention = createSecondaryIntention();
-  partnerIntention.id = "IntentionPartner";
-  partnerIntention.name = "Партнёр";
-  partnerIntention.description = "Вторая роль.";
-  const witnessIntention = createSecondaryIntention();
-  witnessIntention.id = "IntentionWitness";
-  witnessIntention.name = "Свидетель";
-  witnessIntention.description = "Третья роль.";
-  draft.secondaryIntentions.push(partnerIntention, witnessIntention);
-
-  const partner = createSecondarySlot();
-  partner.slotId = "partner";
-  partner.intentionId = partnerIntention.id;
-  const witness = createSecondarySlot();
-  witness.slotId = "witness";
-  witness.intentionId = witnessIntention.id;
-  witness.allowSameActorAs = ["partner"];
-  draft.secondarySlots.push(partner, witness);
-
-  const result = validateDraft(draft);
-  assert.equal(result.errors.length, 0);
-  assert.deepEqual(result.slotBuildOrder, ["owner", "partner", "witness"]);
-});
-
-run("round text binding validates allowed fields", () => {
-  const draft = createEmptyDraft();
-  const binding = createTextBinding();
-  binding.parameter = "station";
-  binding.source = TEXT_BINDING_SOURCES.round;
-  binding.field = "wrongField";
-  draft.ownerSlot.textParameterBindings.push(binding);
-  const result = validateDraft(draft);
-  assert.ok(result.errors.some(item => item.code === "invalid-round-binding"));
-});
-
-run("export serializes reveal config and loc keys", () => {
-  const draft = createEmptyDraft();
-  draft.scenario.id = "ScenarioCardDebt";
-  const secondary = createSecondaryIntention();
-  secondary.id = "IntentionDebtReminder";
-  secondary.name = "Старый долг";
-  secondary.summary = "Пора решить, как поступить.";
-  secondary.description = "Напоминание о долге.";
-  secondary.defaultVisibility = VISIBILITY_TYPES.hidden;
-  secondary.hiddenLabel = "Скрытое намерение";
-  draft.secondaryIntentions.push(secondary);
-  const slot = createSecondarySlot();
-  slot.slotId = "debtorReminder";
-  slot.intentionId = secondary.id;
-  slot.bindToSlot = "owner";
-  slot.visibilityEnabled = true;
-  slot.visibilityType = VISIBILITY_TYPES.hidden;
-  slot.revealType = REVEAL_TYPES.timer;
-  slot.revealMinutes = 20;
-  draft.secondarySlots.push(slot);
-
-  const artifacts = buildExportArtifacts(draft);
-  const locKeys = getLocKeysForIntentions(draft);
-  assert.match(artifacts.scenario.content, /minutes: 20/);
-  assert.match(artifacts.intentions.content, /hiddenLabelLoc:/);
-  assert.equal(locKeys[1].hiddenLabelLoc, "intentions-intention-debt-reminder-hidden-label");
-});
-
-run("global predicate export keeps round operators", () => {
-  const draft = createEmptyDraft();
-  const predicate = createPredicate(PREDICATE_SCOPES.round);
-  predicate.field = "gameMode";
-  predicate.operator = "notIn";
-  predicate.values = ["nuclear", "zombie"];
-  draft.globalPredicates.push(predicate);
-  const artifacts = buildExportArtifacts(draft);
-  assert.match(artifacts.scenario.content, /operator: notIn/);
-  assert.match(artifacts.scenario.content, /values: \[nuclear, zombie\]/);
-});
-
-run("derived crew count reuses allowSameActorAs and skips duplicate predicate", () => {
-  const draft = createEmptyDraft();
-
-  const partner = createSecondaryIntention();
-  partner.id = "IntentionPartner";
-  partner.name = "Partner";
-  partner.description = "Partner slot.";
-
-  const witness = createSecondaryIntention();
-  witness.id = "IntentionWitness";
-  witness.name = "Witness";
-  witness.description = "Witness slot.";
-
-  draft.secondaryIntentions.push(partner, witness);
-
-  const partnerSlot = createSecondarySlot();
-  partnerSlot.slotId = "partner";
-  partnerSlot.intentionId = partner.id;
-
-  const witnessSlot = createSecondarySlot();
-  witnessSlot.slotId = "witness";
-  witnessSlot.intentionId = witness.id;
-  witnessSlot.allowSameActorAs = ["partner"];
-
-  draft.secondarySlots.push(partnerSlot, witnessSlot);
-
-  const authored = createPredicate(PREDICATE_SCOPES.round);
-  authored.field = "crewCount";
-  authored.operator = ">=";
-  authored.value = "2";
-  draft.globalPredicates.push(authored);
-
-  const artifacts = buildExportArtifacts(draft);
-  assert.equal(artifacts.meta.derivedCrewCount, 2);
-  assert.equal(artifacts.meta.syntheticCrewPredicateAdded, false);
-});
-
-run("tags keep trailing comma during editing but export trims it", () => {
-  const draft = createEmptyDraft();
-  draft.ownerIntention.tagsInput = "starter, social, ";
-  const artifacts = buildExportArtifacts(draft);
-  assert.match(artifacts.intentions.content, /tags: \[starter, social\]/);
-});
-
-const failed = results.filter(item => !item.ok);
-for (const result of results) {
-  if (result.ok) {
-    console.log(`PASS ${result.name}`);
-  } else {
-    console.error(`FAIL ${result.name}`);
-    console.error(result.error);
+const dir = new URL("../docs-source/new-intentions-format/",import.meta.url);
+if (existsSync(dir)) {
+  const bundle = readScenarios(["new1.yml","new2.yml","new3.yml"].map(name => ({
+    name, text: readFileSync(new URL(name,dir),"utf8")
+  })));
+  assert.equal(bundle.entries.length,53);
+  assert.deepEqual(bundle.duplicates,["CrateBarReform","StationRomanceSupplier"]);
+  let changes = 0;
+  for (const [index,entry] of bundle.entries.entries()) {
+    const { draft: candidate, repairs } = importScenario(bundle,index);
+    changes += repairs.length;
+    const checks = validateDraft(candidate);
+    assert.deepEqual(checks.errors.map(i=>i.code),entry.duplicate ? ["duplicateId"] : [],entry.id);
+    assert.equal(checks.canFtl,false);
+    assert.equal(buildExportArtifacts(roundTrip(candidate)).scenario.content,buildExportArtifacts(candidate).scenario.content);
   }
-}
-
-if (failed.length > 0) {
-  process.exitCode = 1;
+  console.log("PASS 53 scenarios, 2 duplicate ID groups,",changes,"suggested repairs and 53 stable re-exports");
+} else {
+  console.log("Optional sample files unavailable, skipped the local content check.");
 }

@@ -1,964 +1,368 @@
-export const CATEGORY_CATALOG = [
-  {
-    id: "personal",
-    title: {
-      ru: "Личные",
-      en: "Personal"
-    },
-    description: {
-      ru: "Намерения, основанные на внутренних переживаниях, привычках и личных целях персонажа.",
-      en: "Intentions driven by inner mood, habits, and personal goals."
-    },
-    examples: {
-      ru: [
-        "Персонаж хочет восстановить своё честное имя.",
-        "Персонаж ставит себе цель не ругаться весь раунд.",
-        "Персонаж хочет поднять настроение окружающим."
-      ],
-      en: [
-        "The character wants to restore their good name.",
-        "The character sets a goal to avoid swearing for the whole round.",
-        "The character wants to lift the mood of the crew."
-      ]
-    }
-  }
-,
-  {
-    id: "social",
-    title: {
-      ru: "Социальные",
-      en: "Social"
-    },
-    description: {
-      ru: "Сценарии про отношения с экипажем, встречи, мероприятия и общественную жизнь станции.",
-      en: "Scenarios about relationships, meetings, events, and station social life."
-    },
-    examples: {
-      ru: [
-        "Организуй неформальную встречу коллег в баре.",
-        "Проведи маленькое мероприятие или игру.",
-        "Подготовь и распространи петицию."
-      ],
-      en: [
-        "Organize an informal department gathering at the bar.",
-        "Run a small event, game, or contest.",
-        "Write and circulate a petition."
-      ]
-    }
-  },
-  {
-    id: "professional",
-    title: {
-      ru: "Профессиональные",
-      en: "Professional"
-    },
-    description: {
-      ru: "Намерения, завязанные на должности и рабочих обязанностях персонажа.",
-      en: "Intentions tied to the character's job and day-to-day duties."
-    },
-    examples: {
-      ru: [
-        "Проведи мини-инструктаж по здоровью для экипажа.",
-        "Придумай и представь уникальное блюдо и напиток.",
-        "Регулярно уточняй состояние и нужды отделов."
-      ],
-      en: [
-        "Give a short health briefing to the crew.",
-        "Invent and present a unique dish and drink.",
-        "Regularly check in with departments about their current needs."
-      ]
-    }
-  },
-  {
-    id: "conflict",
-    title: {
-      ru: "Конфликтные",
-      en: "Conflict"
-    },
-    description: {
-      ru: "Сценарии с соперничеством, противостоянием, давлением или расследованием против кого-то.",
-      en: "Scenarios built around rivalry, opposition, pressure, or informal investigation."
-    },
-    examples: {
-      ru: [
-        "Добейся, чтобы другого сотрудника перестали воспринимать всерьёз.",
-        "Оспаривай решения командования и продвигай альтернативы.",
-        "Подставь другого члена экипажа так, чтобы он выглядел виноватым."
-      ],
-      en: [
-        "Undermine another crew member's reputation.",
-        "Challenge command decisions and push alternatives.",
-        "Set someone up so they look responsible."
-      ]
-    }
-  },
-  {
-    id: "criminal",
-    title: {
-      ru: "Криминальные / незаконные",
-      en: "Criminal / Illegal"
-    },
-    description: {
-      ru: "Нелегальные действия: кражи, мошенничество, подлог, похищения и другие нарушения.",
-      en: "Illegal actions such as theft, fraud, forgery, abduction, and similar misconduct."
-    },
-    examples: {
-      ru: [
-        "Незаметно присвой себе что-нибудь ценное.",
-        "Подделай документ и получи выгоду.",
-        "Соверши нелетальное нападение и не оставь следов."
-      ],
-      en: [
-        "Quietly pocket something valuable.",
-        "Forge a document for personal gain.",
-        "Pull off a non-lethal assault without leaving evidence."
-      ]
-    }
-  },
-  {
-    id: "sabotage",
-    title: {
-      ru: "Диверсионные",
-      en: "Sabotage"
-    },
-    description: {
-      ru: "Сценарии саботажа станции, цепочек поставок, систем жизнеобеспечения и отвлекающих инцидентов.",
-      en: "Sabotage scenarios aimed at supplies, station systems, or manufactured distractions."
-    },
-    examples: {
-      ru: [
-        "Нарушь цепочку поставок или саботируй снабжение.",
-        "Вмешайся в энергетику или жизнеобеспечение так, чтобы сбои казались случайными.",
-        "Создай ложные угрозы, отвлекающие безопасность."
-      ],
-      en: [
-        "Disrupt supply flow or cargo delivery.",
-        "Interfere with power or life support so failures look accidental.",
-        "Create false threats that keep security busy."
-      ]
-    }
-  },
-  {
-    id: "antag",
-    title: {
-      ru: "Антагонистические",
-      en: "Antagonist"
-    },
-    description: {
-      ru: "Особые намерения, связанные с ролевой логикой антагонистов.",
-      en: "Special intentions linked to antagonist roleplay and manipulation."
-    },
-    examples: {
-      ru: [
-        "Найди недовольного члена экипажа и мягко склони к сотрудничеству.",
-        "Сделай так, чтобы цель начала на тебя полагаться.",
-        "Используй чужой голос или репутацию, чтобы создать путаницу."
-      ],
-      en: [
-        "Find a dissatisfied crew member and gently recruit them.",
-        "Make your target rely on you over time.",
-        "Use another person's voice or reputation to create confusion."
-      ]
-    }
-  },
-  {
-    id: "events",
-    title: {
-      ru: "Событийные / праздничные",
-      en: "Events / Holiday"
-    },
-    description: {
-      ru: "Сценарии, приуроченные к праздникам, датам и специальным станционным событиям.",
-      en: "Scenarios tied to holidays, seasonal events, and special station moments."
-    },
-    examples: {
-      ru: [
-        "Подготовь подарок для Тайного Санты.",
-        "Организуй маленький день рождения для члена экипажа.",
-        "Устрой романтическую встречу на День святого Валентина."
-      ],
-      en: [
-        "Prepare a Secret Santa gift.",
-        "Arrange a small birthday surprise for a crew member.",
-        "Set up a Valentine's Day meeting for two people."
-      ]
-    }
-  },
-  {
-    id: "admin",
-    title: {
-      ru: "Административные",
-      en: "Admin"
-    },
-    description: {
-      ru: "Сценарии, запускаемые вручную администраторами для сюжетов, тематических раундов и обучающих режимов.",
-      en: "Scenarios launched manually by admins for events, themed rounds, and guided experiences."
-    },
-    examples: {
-      ru: [
-        "Внезапная инспекция Центрального Командования.",
-        "Предварительный брифинг для командного состава.",
-        "Служебные подсказки и правила для специального режима."
-      ],
-      en: [
-        "A surprise Central Command inspection.",
-        "A pre-briefed command-side event scenario.",
-        "Rule and hint scenarios for a special game mode."
-      ]
-    }
-  }
-];
-
-function humanizeDictionaryValue(value) {
-  return value
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/_/g, " ")
-    .trim();
-}
-
-export function buildDictionaryLabel(id, entry) {
-  if (!entry) {
-    return humanizeDictionaryValue(id) || id;
-  }
-
-  const english = entry.en ?? humanizeDictionaryValue(id) ?? id;
-  const russian = entry.ru;
-  if (!russian) {
-    return english;
-  }
-
-  return {
-    ru: `${id} · ${russian}`,
-    en: english
-  };
-}
-
-export const VALUE_DICTIONARIES = {
-  gameModes: [
-    "AllAtOnce",
-    "AllerAtOnce",
-    "Deathmatch",
-    "Dynamic",
-    "Extended",
-    "Greenshift",
-    "KesslerSyndrome",
-    "Nukeops",
-    "Revolutionary",
-    "Sandbox",
-    "Secret",
-    "Survival",
-    "Traitor",
-    "Wizard",
-    "Xenoborgs",
-    "Zombie",
-    "Zombieteors"
-  ],
-  eventTags: [
-    "AnimalsDay",
-    "AnzacDay",
-    "AprilFoolDay",
-    "ArmisticeDay",
-    "AutismAwarenessDay",
-    "BastilleDay",
-    "BeerDay",
-    "Birthday13",
-    "Birthday14",
-    "BoxingDay",
-    "CanadianThanksgiving",
-    "ChineseNewYear",
-    "Christmas",
-    "CosmonauticsDay",
-    "DoctorDay",
-    "EarthDay",
-    "Easter",
-    "FathersDay",
-    "FestiveSeason",
-    "FirefighterDay",
-    "FlowersDay",
-    "FourTwenty",
-    "FridayThirteenth",
-    "FriendshipDay",
-    "GarbageDay",
-    "GroundhogDay",
-    "Halloween",
-    "InternationalPicnicDay",
-    "KindnessDay",
-    "LaborDay",
-    "LeapDay",
-    "LifeDay",
-    "MayanDoomsday",
-    "MikuDay",
-    "MisterLizard",
-    "MoMMIDay",
-    "MonkeyDay",
-    "MothersDay",
-    "NewYear",
-    "OwlAndPussycatDay",
-    "PiDay",
-    "ProgrammersDay",
-    "RandomKindness",
-    "SayingHelloDay",
-    "Sinterklaas",
-    "SmilingDay",
-    "StPatricksDay",
-    "StupidQuestionsDay",
-    "SummerSolstice",
-    "TalkLikeAPirateDay",
-    "TeaDay",
-    "Thanksgiving",
-    "TowelDay",
-    "UFODay",
-    "USIndependenceDay",
-    "ValentinesDay",
-    "VeganDay",
-    "WritersDay"
-  ],
-  jobs: [
-    "AtmosphericTechnician",
-    "Bartender",
-    "Borg",
-    "Botanist",
-    "Captain",
-    "CargoTechnician",
-    "CBURN",
-    "CentralCommandOfficial",
-    "Chaplain",
-    "Chef",
-    "Chemist",
-    "ChiefEngineer",
-    "ChiefMedicalOfficer",
-    "Clown",
-    "DeathSquad",
-    "Detective",
-    "ERTChaplain",
-    "ERTEngineer",
-    "ERTJanitor",
-    "ERTLeader",
-    "ERTMedical",
-    "ERTSecurity",
-    "HeadOfPersonnel",
-    "HeadOfSecurity",
-    "Janitor",
-    "Lawyer",
-    "Librarian",
-    "MedicalDoctor",
-    "MedicalIntern",
-    "Mime",
-    "Musician",
-    "Paramedic",
-    "Passenger",
-    "Psychologist",
-    "Quartermaster",
-    "Reporter",
-    "ResearchAssistant",
-    "ResearchDirector",
-    "SalvageSpecialist",
-    "Scientist",
-    "SecurityCadet",
-    "SecurityOfficer",
-    "ServiceWorker",
-    "StationAi",
-    "StationEngineer",
-    "TechnicalAssistant",
-    "Visitor",
-    "Warden"
-  ],
-  departments: [
-    "Cargo",
-    "CentralCommand",
-    "Civilian",
-    "Command",
-    "Engineering",
-    "Medical",
-    "Science",
-    "Security",
-    "Silicon",
-    "Specific"
-  ],
+// One entry per game ID. Higher displayWeight sorts first within a dictionary.
+export const DICTIONARIES = {
   species: [
-    "Arachnid",
-    "Diona",
-    "Dwarf",
-    "Gingerbread",
-    "Human",
-    "Moth",
-    "Reptilian",
-    "Skeleton",
-    "SlimePerson",
-    "Vox",
-    "Vulpkanin"
+    { id: "Abductor", labels: { ru: "Абдуктор", en: "Abductor" }, displayWeight: 30 },
+    { id: "Arachnid", labels: { ru: "Арахнид", en: "Arachnid" }, displayWeight: 60 },
+    { id: "BananaMen", labels: { ru: "Бананамен", en: "Banana Men" }, displayWeight: 30 },
+    { id: "Chitinid", labels: { ru: "Хитинид", en: "Chitinid" }, displayWeight: 30 },
+    { id: "Cyborg", labels: { ru: "Киборг", en: "Cyborg" }, displayWeight: 30 },
+    { id: "Diona", labels: { ru: "Диона", en: "Diona" }, displayWeight: 60 },
+    { id: "Dwarf", labels: { ru: "Дворф", en: "Dwarf" }, displayWeight: 60 },
+    { id: "Felinid", labels: { ru: "Фелинид", en: "Felinid" }, displayWeight: 30 },
+    { id: "Feroxi", labels: { ru: "Ферокси", en: "Feroxi" }, displayWeight: 30 },
+    { id: "Gingerbread", labels: { ru: "Пряник", en: "Gingerbread" }, displayWeight: 60 },
+    { id: "Harpy", labels: { ru: "Гарпия", en: "Harpy" }, displayWeight: 30 },
+    { id: "Human", labels: { ru: "Человек", en: "Human" }, displayWeight: 100 },
+    { id: "Hydrakin", labels: { ru: "Гидракин", en: "Hydrakin" }, displayWeight: 30 },
+    { id: "IPC", labels: { ru: "КПБ", en: "IPC" }, displayWeight: 30 },
+    { id: "Kobold", labels: { ru: "Кобольд", en: "Kobold" }, displayWeight: 30 },
+    { id: "Monkey", labels: { ru: "Обезьяна", en: "Monkey" }, displayWeight: 30 },
+    { id: "Moth", labels: { ru: "Моль", en: "Moth" }, displayWeight: 60 },
+    { id: "Oni", labels: { ru: "Они", en: "Oni" }, displayWeight: 30 },
+    { id: "Plasmaman", labels: { ru: "Плазмалюд", en: "Plasmaman" }, displayWeight: 30 },
+    { id: "Reptilian", labels: { ru: "Рептилоид", en: "Reptilian" }, displayWeight: 60 },
+    { id: "Resomi", labels: { ru: "Резоми", en: "Resomi" }, displayWeight: 30 },
+    { id: "Rodentia", labels: { ru: "Родентия", en: "Rodentia" }, displayWeight: 30 },
+    { id: "Scurret", labels: { ru: "Скюррет", en: "Scurret" }, displayWeight: 30 },
+    { id: "Shadow", labels: { ru: "Тень", en: "Shadow" }, displayWeight: 30 },
+    { id: "Shadowkin", labels: { ru: "Тенекин", en: "Shadowkin" }, displayWeight: 30 },
+    { id: "Shadowling", labels: { ru: "Тенеморф", en: "Shadowling" }, displayWeight: 30 },
+    { id: "Skeleton", labels: { ru: "Скелет", en: "Skeleton" }, displayWeight: 60 },
+    { id: "SlimePerson", labels: { ru: "Слаймолюд", en: "Slime Person" }, displayWeight: 60 },
+    { id: "Synth", labels: { ru: "Синтетик", en: "Synth" }, displayWeight: 30 },
+    { id: "Tajaran", labels: { ru: "Таяран", en: "Tajaran" }, displayWeight: 30 },
+    { id: "Vox", labels: { ru: "Вокс", en: "Vox" }, displayWeight: 60 },
+    { id: "Vulpkanin", labels: { ru: "Вульпканин", en: "Vulpkanin" }, displayWeight: 60 },
+    { id: "Yowie", labels: { ru: "Йови", en: "Yowie" }, displayWeight: 30 },
   ],
   sex: [
-    "Female",
-    "Male",
-    "Unsexed"
+    { id: "Female", labels: { ru: "Женский", en: "Female" }, displayWeight: 60 },
+    { id: "Male", labels: { ru: "Мужской", en: "Male" }, displayWeight: 60 },
+    { id: "Unsexed", labels: { ru: "Бесполый", en: "Unsexed" }, displayWeight: 60 },
+  ],
+  jobs: [
+    { id: "Assistant", labels: { ru: "Пассажир", en: "Assistant" }, displayWeight: 30 },
+    { id: "AtmosphericTechnician", labels: { ru: "Атмосферный техник", en: "Atmospheric Technician" }, displayWeight: 60 },
+    { id: "Bartender", labels: { ru: "Бармен", en: "Bartender" }, displayWeight: 60 },
+    { id: "BlueshieldOfficer", labels: { ru: "Офицер «Синий Щит»", en: "Blueshield Officer" }, displayWeight: 30 },
+    { id: "Borg", labels: { ru: "Борг", en: "Borg" }, displayWeight: 60 },
+    { id: "Botanist", labels: { ru: "Ботаник", en: "Botanist" }, displayWeight: 60 },
+    { id: "Boxer", labels: { ru: "Боксёр", en: "Boxer" }, displayWeight: 30 },
+    { id: "Brigmedic", labels: { ru: "Бригмедик", en: "Brigmedic" }, displayWeight: 30 },
+    { id: "Captain", labels: { ru: "Капитан", en: "Captain" }, displayWeight: 100 },
+    { id: "CargoTechnician", labels: { ru: "Грузчик", en: "Cargo Technician" }, displayWeight: 60 },
+    { id: "CBURN", labels: { ru: "РХБЗ", en: "CBURN" }, displayWeight: 60 },
+    { id: "CentCommOfficial", labels: { ru: "Представитель ЦК", en: "Cent Comm Official" }, displayWeight: 10 },
+    { id: "CentcommQuarantineOfficer", labels: { ru: "Агент карантинной службы ЦК", en: "Centcomm Quarantine Officer" }, displayWeight: 10 },
+    { id: "CentralCommandAuditor", labels: { ru: "Инспектор ЦК", en: "Central Command Auditor" }, displayWeight: 30 },
+    { id: "CentralCommandOfficial", labels: { ru: "Представитель ЦК", en: "Central Command Official" }, displayWeight: 60 },
+    { id: "Chaplain", labels: { ru: "Священник", en: "Chaplain" }, displayWeight: 60 },
+    { id: "Chef", labels: { ru: "Повар", en: "Chef" }, displayWeight: 60 },
+    { id: "Chemist", labels: { ru: "Химик", en: "Chemist" }, displayWeight: 60 },
+    { id: "ChiefEngineer", labels: { ru: "Старший инженер", en: "Chief Engineer" }, displayWeight: 60 },
+    { id: "ChiefMedicalOfficer", labels: { ru: "Главный врач", en: "Chief Medical Officer" }, displayWeight: 60 },
+    { id: "Clown", labels: { ru: "Клоун", en: "Clown" }, displayWeight: 60 },
+    { id: "CommandMaid", labels: { ru: "Горничная командования", en: "Command Maid" }, displayWeight: 30 },
+    { id: "Conquest", labels: { ru: "Конквест", en: "Conquest" }, displayWeight: 30 },
+    { id: "Cyborg", labels: { ru: "Борг", en: "Cyborg" }, displayWeight: 30 },
+    { id: "DeathSquad", labels: { ru: "Отряд смерти", en: "Death Squad" }, displayWeight: 10 },
+    { id: "DeathsquadOperative", labels: { ru: "Агент ЦК", en: "Deathsquad Operative" }, displayWeight: 10 },
+    { id: "Detective", labels: { ru: "Детектив", en: "Detective" }, displayWeight: 60 },
+    { id: "Diplomat", labels: { ru: "Дипломат NanoTrasen", en: "Diplomat" }, displayWeight: 30 },
+    { id: "ERTChaplain", labels: { ru: "Священник ОБР", en: "ERT Chaplain" }, displayWeight: 10 },
+    { id: "ERTEngineer", labels: { ru: "Инженер ОБР", en: "ERT Engineer" }, displayWeight: 10 },
+    { id: "ERTJanitor", labels: { ru: "Уборщик ОБР", en: "ERT Janitor" }, displayWeight: 10 },
+    { id: "ERTLeader", labels: { ru: "Лидер ОБР", en: "ERT Leader" }, displayWeight: 10 },
+    { id: "ERTMedic", labels: { ru: "Медик ОБР", en: "ERT Medic" }, displayWeight: 10 },
+    { id: "ERTMedical", labels: { ru: "Медик ОБР", en: "ERT Medical" }, displayWeight: 10 },
+    { id: "ERTSecurity", labels: { ru: "Офицер безопасности ОБР", en: "ERT Security" }, displayWeight: 10 },
+    { id: "HeadOfPersonnel", labels: { ru: "Глава персонала", en: "Head of Personnel" }, displayWeight: 100 },
+    { id: "HeadOfSecurity", labels: { ru: "Глава службы безопасности", en: "Head of Security" }, displayWeight: 60 },
+    { id: "HECUOperative", labels: { ru: "Агент HECU", en: "HECU Operative" }, displayWeight: 10 },
+    { id: "HighCommander", labels: { ru: "Офицер Синдиката", en: "High Commander" }, displayWeight: 30 },
+    { id: "Janitor", labels: { ru: "Уборщик", en: "Janitor" }, displayWeight: 60 },
+    { id: "Lawyer", labels: { ru: "Юрист", en: "Lawyer" }, displayWeight: 60 },
+    { id: "Librarian", labels: { ru: "Библиотекарь", en: "Librarian" }, displayWeight: 60 },
+    { id: "Magistrate", labels: { ru: "Магистрат", en: "Magistrate" }, displayWeight: 30 },
+    { id: "MedicalDoctor", labels: { ru: "Врач", en: "Medical Doctor" }, displayWeight: 60 },
+    { id: "MedicalIntern", labels: { ru: "Интерн", en: "Medical Intern" }, displayWeight: 60 },
+    { id: "MercenaryCaptain", labels: { ru: "Капитан Наёмников", en: "Mercenary Captain" }, displayWeight: 30 },
+    { id: "Mime", labels: { ru: "Мим", en: "Mime" }, displayWeight: 60 },
+    { id: "Musician", labels: { ru: "Музыкант", en: "Musician" }, displayWeight: 60 },
+    { id: "NanotrasenCareerTrainer", labels: { ru: "Наставник ЦК", en: "Nanotrasen Career Trainer" }, displayWeight: 30 },
+    { id: "NanotrasenRepresentative", labels: { ru: "Представитель NanoTrasen", en: "Nanotrasen Representative" }, displayWeight: 30 },
+    { id: "NavyCaptain", labels: { ru: "Капитан ВКФ", en: "Navy Captain" }, displayWeight: 10 },
+    { id: "NavyOfficer", labels: { ru: "Офицер ЦК", en: "Navy Officer" }, displayWeight: 10 },
+    { id: "OuterCommander", labels: { ru: "Офицер ТСФ", en: "Outer Commander" }, displayWeight: 30 },
+    { id: "Overall", labels: { ru: "Общее", en: "Overall" }, displayWeight: 30 },
+    { id: "Paramedic", labels: { ru: "Парамедик", en: "Paramedic" }, displayWeight: 60 },
+    { id: "PartyMaker", labels: { ru: "Патимейкер", en: "Party Maker" }, displayWeight: 30 },
+    { id: "Passenger", labels: { ru: "Пассажир", en: "Passenger" }, displayWeight: 100 },
+    { id: "Pilot", labels: { ru: "Пилот", en: "Pilot" }, displayWeight: 30 },
+    { id: "Psychologist", labels: { ru: "Психолог", en: "Psychologist" }, displayWeight: 60 },
+    { id: "Quartermaster", labels: { ru: "Квартирмейстер", en: "Quartermaster" }, displayWeight: 60 },
+    { id: "RadioHost", labels: { ru: "Радиоведущий", en: "Radio Host" }, displayWeight: 30 },
+    { id: "Reporter", labels: { ru: "Репортёр", en: "Reporter" }, displayWeight: 60 },
+    { id: "ResearchAssistant", labels: { ru: "Научный ассистент", en: "Research Assistant" }, displayWeight: 60 },
+    { id: "ResearchDirector", labels: { ru: "Научный руководитель", en: "Research Director" }, displayWeight: 60 },
+    { id: "Roboticist", labels: { ru: "Робототехник", en: "Roboticist" }, displayWeight: 30 },
+    { id: "SalvageSpecialist", labels: { ru: "Утилизатор", en: "Salvage Specialist" }, displayWeight: 60 },
+    { id: "Scientist", labels: { ru: "Учёный", en: "Scientist" }, displayWeight: 60 },
+    { id: "SecurityCadet", labels: { ru: "Кадет СБ", en: "Security Cadet" }, displayWeight: 60 },
+    { id: "SecurityClown", labels: { ru: "Клоун СБ", en: "Security Clown" }, displayWeight: 30 },
+    { id: "SecurityOfficer", labels: { ru: "Офицер СБ", en: "Security Officer" }, displayWeight: 100 },
+    { id: "ServiceWorker", labels: { ru: "Сервисный работник", en: "Service Worker" }, displayWeight: 60 },
+    { id: "ShaftMiner", labels: { ru: "Шахтёр", en: "Shaft Miner" }, displayWeight: 30 },
+    { id: "SpecialOperationsOfficer", labels: { ru: "Офицер спецопераций", en: "Special Operations Officer" }, displayWeight: 30 },
+    { id: "StationAi", labels: { ru: "ИИ станции", en: "Station AI" }, displayWeight: 60 },
+    { id: "StationAI", labels: { ru: "Станционный ИИ", en: "Station AI" }, displayWeight: 30 },
+    { id: "StationEngineer", labels: { ru: "Инженер", en: "Station Engineer" }, displayWeight: 60 },
+    { id: "Surgeon", labels: { ru: "Хирург", en: "Surgeon" }, displayWeight: 30 },
+    { id: "TechnicalAssistant", labels: { ru: "Технический ассистент", en: "Technical Assistant" }, displayWeight: 60 },
+    { id: "TheG-Man", labels: { ru: "G-Man", en: "The G-Man" }, displayWeight: 30 },
+    { id: "UndercoverNavyOfficer", labels: { ru: "Офицер под прикрытием", en: "Undercover Navy Officer" }, displayWeight: 30 },
+    { id: "Virologist", labels: { ru: "Вирусолог", en: "Virologist" }, displayWeight: 30 },
+    { id: "Visitor", labels: { ru: "Посетитель", en: "Visitor" }, displayWeight: 60 },
+    { id: "Warden", labels: { ru: "Смотритель", en: "Warden" }, displayWeight: 60 },
+    { id: "WardenHelper", labels: { ru: "Помощник смотрителя", en: "Warden Helper" }, displayWeight: 30 },
+    { id: "Zookeeper", labels: { ru: "Зоотехник", en: "Zookeeper" }, displayWeight: 30 },
+  ],
+  departments: [
+    { id: "Cargo", labels: { ru: "Снабжение", en: "Cargo" }, displayWeight: 60 },
+    { id: "CentralCommand", labels: { ru: "Центральное командование", en: "Central Command" }, displayWeight: 60 },
+    { id: "Civilian", labels: { ru: "Сервисный", en: "Civilian" }, displayWeight: 60 },
+    { id: "Command", labels: { ru: "Командование", en: "Command" }, displayWeight: 100 },
+    { id: "Engineering", labels: { ru: "Инженерный", en: "Engineering" }, displayWeight: 60 },
+    { id: "Legal", labels: { ru: "Юридический", en: "Legal" }, displayWeight: 30 },
+    { id: "Medical", labels: { ru: "Медицинский", en: "Medical" }, displayWeight: 60 },
+    { id: "Science", labels: { ru: "Научный", en: "Science" }, displayWeight: 60 },
+    { id: "Security", labels: { ru: "Служба безопасности", en: "Security" }, displayWeight: 100 },
+    { id: "Silicon", labels: { ru: "Силиконы", en: "Silicon" }, displayWeight: 60 },
+    { id: "Specific", labels: { ru: "Особый", en: "Specific" }, displayWeight: 60 },
   ],
   traits: [
-    "Accentless",
-    "Blindness",
-    "FrenchAccent",
-    "FrontalLisp",
-    "GermanAccent",
-    "Hemophilia",
-    "ImpairedMobility",
-    "Liar",
-    "LightweightDrunk",
-    "Monochromacy",
-    "Muted",
-    "Narcolepsy",
-    "Pacifist",
-    "PainNumbness",
-    "Paracusia",
-    "PoorVision",
-    "ScottishAccent",
-    "Snoring",
-    "SocialAnxiety",
-    "SouthernAccent",
-    "SpanishAccent",
-    "Unrevivable"
+    { id: "Accentless", labels: { ru: "Без акцента", en: "Accentless" }, displayWeight: 60 },
+    { id: "Blindness", labels: { ru: "Слепота", en: "Blindness" }, displayWeight: 60 },
+    { id: "FrenchAccent", labels: { ru: "Французский акцент", en: "French Accent" }, displayWeight: 60 },
+    { id: "FrontalLisp", labels: { ru: "Шепелявость", en: "Frontal Lisp" }, displayWeight: 60 },
+    { id: "GermanAccent", labels: { ru: "Немецкий акцент", en: "German Accent" }, displayWeight: 60 },
+    { id: "hasMindshield", labels: { ru: "Имплант защиты разума", en: "has Mindshield" }, displayWeight: 30 },
+    { id: "Hemophilia", labels: { ru: "Гемофилия", en: "Hemophilia" }, displayWeight: 60 },
+    { id: "ImpairedMobility", labels: { ru: "Ограниченная подвижность", en: "Impaired Mobility" }, displayWeight: 60 },
+    { id: "Liar", labels: { ru: "Лжец", en: "Liar" }, displayWeight: 60 },
+    { id: "LightweightDrunk", labels: { ru: "Легко пьянеет", en: "Lightweight Drunk" }, displayWeight: 60 },
+    { id: "Monochromacy", labels: { ru: "Монохромия", en: "Monochromacy" }, displayWeight: 60 },
+    { id: "Muted", labels: { ru: "Немота", en: "Muted" }, displayWeight: 60 },
+    { id: "Narcolepsy", labels: { ru: "Нарколепсия", en: "Narcolepsy" }, displayWeight: 60 },
+    { id: "Pacifist", labels: { ru: "Пацифист", en: "Pacifist" }, displayWeight: 60 },
+    { id: "PainNumbness", labels: { ru: "Нечувствительность к боли", en: "Pain Numbness" }, displayWeight: 60 },
+    { id: "Paracusia", labels: { ru: "Паракузия", en: "Paracusia" }, displayWeight: 60 },
+    { id: "PermanentBlindness", labels: { ru: "Постоянная слепота", en: "Permanent blindness" }, displayWeight: 30 },
+    { id: "PoorVision", labels: { ru: "Плохое зрение", en: "Poor Vision" }, displayWeight: 60 },
+    { id: "ScottishAccent", labels: { ru: "Шотландский акцент", en: "Scottish Accent" }, displayWeight: 60 },
+    { id: "Snoring", labels: { ru: "Храп", en: "Snoring" }, displayWeight: 60 },
+    { id: "SocialAnxiety", labels: { ru: "Социальная тревожность", en: "Social Anxiety" }, displayWeight: 60 },
+    { id: "SouthernAccent", labels: { ru: "Южный акцент", en: "Southern Accent" }, displayWeight: 60 },
+    { id: "SpanishAccent", labels: { ru: "Испанский акцент", en: "Spanish Accent" }, displayWeight: 60 },
+    { id: "Unrevivable", labels: { ru: "Неоживляемый", en: "Unrevivable" }, displayWeight: 60 },
   ],
   antagRoles: [
-    "Changeling",
-    "Dragon",
-    "GenericAntagonist",
-    "GenericFreeAgent",
-    "GenericSiliconAntagonist",
-    "GenericTeamAntagonist",
-    "HeadRev",
-    "InitialInfected",
-    "MothershipCore",
-    "Nukeops",
-    "NukeopsCommander",
-    "NukeopsMedic",
-    "ParadoxClone",
-    "Rev",
-    "SpaceNinja",
-    "SubvertedSilicon",
-    "Survivor",
-    "Thief",
-    "Traitor",
-    "TraitorSleeper",
-    "Wizard",
-    "Xenoborg",
-    "Zombie"
+    { id: "AbductorAgentAntag", labels: { ru: "Агент-абдуктор", en: "Abductor Agent Antag" }, displayWeight: 30 },
+    { id: "AbductorScientistAntag", labels: { ru: "Учёный-абдуктор", en: "Abductor Scientist Antag" }, displayWeight: 30 },
+    { id: "AbductorVictimAntag", labels: { ru: "Похищенный абдукторами", en: "Abductor Victim Antag" }, displayWeight: 30 },
+    { id: "Apprentice", labels: { ru: "Подмастерье", en: "Apprentice" }, displayWeight: 30 },
+    { id: "Blob", labels: { ru: "Блоб", en: "Blob" }, displayWeight: 30 },
+    { id: "BorgGhostAntagonistGoob", labels: { ru: "Борг-антагонист (гост-роль)", en: "Borg Ghost Antagonist Goob" }, displayWeight: 10 },
+    { id: "Changeling", labels: { ru: "Генокрад", en: "Changeling" }, displayWeight: 60 },
+    { id: "ClownGhostAntagonistGoob", labels: { ru: "Гоблин-клоун", en: "Clown Ghost Antagonist Goob" }, displayWeight: 10 },
+    { id: "Contractor", labels: { ru: "Наёмник Синдиката", en: "Contractor" }, displayWeight: 30 },
+    { id: "CorporateAgent", labels: { ru: "Корпоративный агент", en: "Corporate Agent" }, displayWeight: 30 },
+    { id: "CosmicAntagColossus", labels: { ru: "Космический колосс", en: "Cosmic Antag Colossus" }, displayWeight: 30 },
+    { id: "CosmicAntagCultist", labels: { ru: "Космический культист", en: "Cosmic Antag Cultist" }, displayWeight: 30 },
+    { id: "Devil", labels: { ru: "Дьявол", en: "Devil" }, displayWeight: 30 },
+    { id: "Dragon", labels: { ru: "Космический дракон", en: "Space Dragon" }, displayWeight: 60 },
+    { id: "EngineeringFreeAgentGoob", labels: { ru: "Свободный агент инженерного отдела", en: "Engineering Free Agent Goob" }, displayWeight: 30 },
+    { id: "GangLeader", labels: { ru: "Лидер банды", en: "Gang Leader" }, displayWeight: 30 },
+    { id: "GangMember", labels: { ru: "Член банды", en: "Gang Member" }, displayWeight: 30 },
+    { id: "GenericAntagonist", labels: { ru: "Одиночный антагонист", en: "Generic Antagonist" }, displayWeight: 10 },
+    { id: "GenericFreeAgent", labels: { ru: "Свободный агент", en: "Generic Free Agent" }, displayWeight: 10 },
+    { id: "GenericFreeAgentGoob", labels: { ru: "Свободный агент (Goob)", en: "Generic Free Agent Goob" }, displayWeight: 10 },
+    { id: "GenericGhostAntagonistGoob", labels: { ru: "Антагонист (гост-роль)", en: "Generic Ghost Antagonist Goob" }, displayWeight: 10 },
+    { id: "GenericSiliconAntagonist", labels: { ru: "Кремниевый антагонист", en: "Silicon Antagonist" }, displayWeight: 10 },
+    { id: "GenericTeamAntagonist", labels: { ru: "Командный антагонист", en: "Generic Team Antagonist" }, displayWeight: 10 },
+    { id: "Ghoul", labels: { ru: "Гуль", en: "Ghoul" }, displayWeight: 30 },
+    { id: "HeadRev", labels: { ru: "Глава революции", en: "Head Revolutionary" }, displayWeight: 60 },
+    { id: "Heretic", labels: { ru: "Еретик", en: "Heretic" }, displayWeight: 30 },
+    { id: "InitialInfected", labels: { ru: "Нулевой заражённый", en: "Initial Infected" }, displayWeight: 60 },
+    { id: "LoneAbductorAntag", labels: { ru: "Одинокий абдуктор", en: "Lone Abductor Antag" }, displayWeight: 30 },
+    { id: "MimeGhostAntagonistGoob", labels: { ru: "Ассамим", en: "Mime Ghost Antagonist Goob" }, displayWeight: 10 },
+    { id: "Mindcontrolled", labels: { ru: "Подчинённый", en: "Mindcontrolled" }, displayWeight: 30 },
+    { id: "MothershipCore", labels: { ru: "Ядро ксеноборга", en: "Xenoborg Core" }, displayWeight: 60 },
+    { id: "Nukeops", labels: { ru: "Ядерный оперативник", en: "Nuclear Operative" }, displayWeight: 60 },
+    { id: "NukeopsCommander", labels: { ru: "Командир ядерных оперативников", en: "Nuclear Operative Commander" }, displayWeight: 60 },
+    { id: "NukeopsMedic", labels: { ru: "Медик ядерных оперативников", en: "Nuclear Operative Corpsman" }, displayWeight: 60 },
+    { id: "ParadoxClone", labels: { ru: "Парадоксальный клон", en: "Paradox Clone" }, displayWeight: 60 },
+    { id: "PassengerGhostAntagonistGoob", labels: { ru: "Пассажир-антагонист (гост-роль)", en: "Passenger Ghost Antagonist Goob" }, displayWeight: 10 },
+    { id: "Pirate", labels: { ru: "Космический пират", en: "Pirate" }, displayWeight: 30 },
+    { id: "Rev", labels: { ru: "Революционер", en: "Revolutionary" }, displayWeight: 60 },
+    { id: "SecurityFreeAgentGoob", labels: { ru: "Свободный агент СБ", en: "Security Free Agent Goob" }, displayWeight: 30 },
+    { id: "Shadowling", labels: { ru: "Тенеморф", en: "Shadowling" }, displayWeight: 30 },
+    { id: "Slasher", labels: { ru: "Маньяк", en: "Slasher" }, displayWeight: 30 },
+    { id: "SlaughterDemon", labels: { ru: "Демон резни", en: "Slaughter Demon" }, displayWeight: 30 },
+    { id: "SpaceNinja", labels: { ru: "Космический ниндзя", en: "Space Ninja" }, displayWeight: 60 },
+    { id: "SubvertedSilicon", labels: { ru: "Взломанный киборг", en: "Subverted Silicon" }, displayWeight: 60 },
+    { id: "Survivor", labels: { ru: "Выживший", en: "Survivor" }, displayWeight: 60 },
+    { id: "TempGeminiGhostRoleAntag", labels: { ru: "Временная гост-роль антагониста «Близнецы»", en: "Temp Gemini Ghost Role Antag" }, displayWeight: 10 },
+    { id: "Thief", labels: { ru: "Вор", en: "Thief" }, displayWeight: 60 },
+    { id: "Thrall", labels: { ru: "Тралл", en: "Thrall" }, displayWeight: 30 },
+    { id: "Traitor", labels: { ru: "Предатель", en: "Traitor" }, displayWeight: 100 },
+    { id: "TraitorSleeper", labels: { ru: "Спящий агент Синдиката", en: "Syndicate Sleeper Agent" }, displayWeight: 60 },
+    { id: "Wizard", labels: { ru: "Волшебник", en: "Wizard" }, displayWeight: 60 },
+    { id: "Xenoborg", labels: { ru: "Ксеноборг", en: "Xenoborg" }, displayWeight: 60 },
+    { id: "Xenomorph", labels: { ru: "Ксеноморф", en: "Xenomorph" }, displayWeight: 30 },
+    { id: "XenomorphsInfestationRoundstart", labels: { ru: "Заражение ксеноморфами в начале раунда", en: "Xenomorphs Infestation Roundstart" }, displayWeight: 30 },
+    { id: "Zombie", labels: { ru: "Зомби", en: "Zombie" }, displayWeight: 60 },
   ],
   objectiveTypes: [
-    "AltarNanotrasenStealObjective",
-    "AmePartFlatpackStealObjective",
-    "BaseCaptainObjective",
-    "BaseChangelingObjective",
-    "BaseCMOStealObjective",
-    "BaseCodeObjective",
-    "BaseDragonObjective",
-    "BaseFreeObjective",
-    "BaseHelpProgressObjective",
-    "BaseKeepAliveObjective",
-    "BaseKillObjective",
-    "BaseLivingObjective",
-    "BaseNinjaObjective",
-    "BaseObjective",
-    "BaseParadoxCloneObjective",
-    "BaseRDStealObjective",
-    "BaseSocialObjective",
-    "BaseStealObjective",
-    "BaseSurviveObjective",
-    "BaseTargetObjective",
-    "BaseThiefObjective",
-    "BaseThiefStealAnimalObjective",
-    "BaseThiefStealCollectionObjective",
-    "BaseThiefStealObjective",
-    "BaseThiefStealStructureObjective",
-    "BaseTraitorObjective",
-    "BaseTraitorSocialObjective",
-    "BaseTraitorStealObjective",
-    "BaseWizardObjective",
-    "BingusStealObjective",
-    "BoozeDispenserStealObjective",
-    "CaptainGunStealObjective",
-    "CaptainIDStealObjective",
-    "CaptainJetpackStealObjective",
-    "CaptainSwordStealObjective",
-    "CargoShuttleCircuitboardStealObjective",
-    "CarpRiftsObjective",
-    "ChangelingSurviveObjective",
-    "ChemDispenserStealObjective",
-    "ChiefEngineerToolbeltStealObjective",
-    "ClipboardStealObjective",
-    "ClothingEyesHudsStealCollectionObjective",
-    "ClothingHeadHatWardenStealObjective",
-    "ClothingHeadsetAltMedicalStealObjective",
-    "ClothingNeckClownmedalStealObjective",
-    "CMOCrewMonitorStealObjective",
-    "CMOHyposprayStealObjective",
-    "CorgiMeatStealObjective",
-    "DieObjective",
-    "DoorjackObjective",
-    "DoorRemoteStealCollectionObjective",
-    "DragonSurviveObjective",
-    "EnergyMagnumStealObjective",
-    "EscapeShuttleObjective",
-    "EscapeThiefShuttleObjective",
-    "FaxMachineCaptainStealObjective",
-    "FlippoEngravedLighterStealObjective",
-    "FreezerHeaterStealObjective",
-    "HandTeleporterStealObjective",
-    "HeadBedsheetStealCollectionObjective",
-    "HeadCloakStealCollectionObjective",
-    "HijackTradeStationObjective",
-    "IanStealObjective",
-    "IDCardsStealCollectionObjective",
-    "KillRandomHeadObjective",
-    "KillRandomPersonObjective",
-    "KillStationAiObjective",
-    "KnuckleDustersStealObjective",
-    "LAMPStealCollectionObjective",
-    "MagbootsStealObjective",
-    "MailStealCollectionObjective",
-    "MassArrestObjective",
-    "McGriffStealObjective",
-    "MedicalTechFabCircuitboardStealObjective",
-    "MortyStealObjective",
-    "NinjaSurviveObjective",
-    "NuclearBombStealObjective",
-    "NukeDiskStealObjective",
-    "OfficerHandgunsStealCollectionObjective",
-    "ParadoxCloneKillObjective",
-    "ParadoxCloneLivingObjective",
-    "PlantRDStealObjective",
-    "RandomTraitorAliveObjective",
-    "RandomTraitorProgressObjective",
-    "RDHardsuitStealObjective",
-    "RenaultStealObjective",
-    "ShivaStealObjective",
-    "SpiderChargeObjective",
-    "StampStealCollectionObjective",
-    "StealResearchObjective",
-    "SupercritAnomaliesObjective",
-    "TechnologyDiskStealCollectionObjective",
-    "TegStealObjective",
-    "TerrorObjective",
-    "ToiletGoldenStealObjective",
-    "TropicoStealObjective",
-    "WalterStealObjective",
-    "WantedListCartridgeStealObjective",
-    "WizardDemonstrateObjective",
-    "WizardSurviveObjective",
-    "XenoArtifactStealObjective"
-  ]
-};
-
-const GAME_MODE_LABELS = {
-  AllAtOnce: { ru: "Все и сразу", en: "All At Once" },
-  AllerAtOnce: { ru: "Aller At Once", en: "Aller At Once" },
-  Deathmatch: { ru: "Смертельный матч", en: "Deathmatch" },
-  Dynamic: { ru: "Динамический", en: "Dynamic" },
-  Extended: { ru: "Расширенный", en: "Extended" },
-  Greenshift: { ru: "Гриншифт", en: "Greenshift" },
-  KesslerSyndrome: { ru: "Синдром Кесслера", en: "Kessler Syndrome" },
-  Nukeops: { ru: "Ядерные оперативники", en: "Nuclear Operatives" },
-  Revolutionary: { ru: "Революция", en: "Revolutionary" },
-  Sandbox: { ru: "Песочница", en: "Sandbox" },
-  Secret: { ru: "Секрет", en: "Secret" },
-  Survival: { ru: "Выживание", en: "Survival" },
-  Traitor: { ru: "Предатели", en: "Traitor" },
-  Wizard: { ru: "Волшебник", en: "Wizard" },
-  Xenoborgs: { ru: "Ксеноборги", en: "Xenoborgs" },
-  Zombie: { ru: "Зомби", en: "Zombie" },
-  Zombieteors: { ru: "Зомби-метеоры", en: "Zombieteors" }
-};
-
-const EVENT_TAG_LABELS = {
-  AnimalsDay: { ru: "День животных", en: "Animals Day" },
-  AnzacDay: { ru: "День АНЗАК", en: "Anzac Day" },
-  AprilFoolDay: { ru: "День смеха", en: "April Fools Day" },
-  ArmisticeDay: { ru: "День перемирия", en: "Armistice Day" },
-  AutismAwarenessDay: { ru: "День осведомлённости об аутизме", en: "Autism Awareness Day" },
-  BastilleDay: { ru: "День взятия Бастилии", en: "Bastille Day" },
-  BeerDay: { ru: "День пива", en: "Beer Day" },
-  Birthday13: { ru: "День рождения Space Station 13", en: "Space Station 13 Birthday" },
-  Birthday14: { ru: "День рождения Space Station 14", en: "Space Station 14 Birthday" },
-  BoxingDay: { ru: "День подарков", en: "Boxing Day" },
-  CanadianThanksgiving: { ru: "Канадский День благодарения", en: "Canadian Thanksgiving" },
-  ChineseNewYear: { ru: "Китайский Новый год", en: "Chinese New Year" },
-  Christmas: { ru: "Рождество", en: "Christmas" },
-  CosmonauticsDay: { ru: "День космонавтики", en: "Cosmonautics Day" },
-  DoctorDay: { ru: "День врача", en: "Doctor's Day" },
-  EarthDay: { ru: "День Земли", en: "Earth Day" },
-  Easter: { ru: "Пасха", en: "Easter" },
-  FathersDay: { ru: "День отца", en: "Father's Day" },
-  FestiveSeason: { ru: "Праздничный сезон", en: "Festive Season" },
-  FirefighterDay: { ru: "День пожарного", en: "Firefighter's Day" },
-  FlowersDay: { ru: "День цветов", en: "Flowers Day" },
-  FridayThirteenth: { ru: "Пятница, 13-е", en: "Friday the 13th" },
-  FriendshipDay: { ru: "День дружбы", en: "Friendship Day" },
-  GarbageDay: { ru: "День мусора", en: "Garbage Day" },
-  GroundhogDay: { ru: "День сурка", en: "Groundhog Day" },
-  Halloween: { ru: "Хэллоуин", en: "Halloween" },
-  InternationalPicnicDay: { ru: "Международный день пикника", en: "International Picnic Day" },
-  KindnessDay: { ru: "День доброты", en: "Kindness Day" },
-  LaborDay: { ru: "День труда", en: "Labor Day" },
-  LeapDay: { ru: "Високосный день", en: "Leap Day" },
-  LifeDay: { ru: "День жизни", en: "Life Day" },
-  MayanDoomsday: { ru: "Годовщина конца света майя", en: "Mayan Doomsday Anniversary" },
-  MikuDay: { ru: "День Хацунэ Мику", en: "Hatsune Miku Day" },
-  MisterLizard: { ru: "День рождения мистера Ящера", en: "Mister Lizard's Birthday" },
-  MonkeyDay: { ru: "День обезьян", en: "Monkey Day" },
-  MothersDay: { ru: "День матери", en: "Mother's Day" },
-  NewYear: { ru: "Новый год", en: "New Year" },
-  OwlAndPussycatDay: { ru: "День совы и кошечки", en: "Owl and Pussycat Day" },
-  PiDay: { ru: "День числа Пи", en: "Pi Day" },
-  ProgrammersDay: { ru: "День программиста", en: "Programmers' Day" },
-  RandomKindness: { ru: "День случайных добрых дел", en: "Random Acts of Kindness Day" },
-  SayingHelloDay: { ru: "День приветствий", en: "Saying Hello Day" },
-  Sinterklaas: { ru: "Синтерклаас", en: "Sinterklaas" },
-  SmilingDay: { ru: "День улыбки", en: "Smiling Day" },
-  StPatricksDay: { ru: "День святого Патрика", en: "St. Patrick's Day" },
-  StupidQuestionsDay: { ru: "День глупых вопросов", en: "Stupid Questions Day" },
-  SummerSolstice: { ru: "Летнее солнцестояние", en: "Summer Solstice" },
-  TalkLikeAPirateDay: { ru: "День пиратской речи", en: "Talk-Like-a-Pirate Day" },
-  TeaDay: { ru: "День чая", en: "National Tea Day" },
-  Thanksgiving: { ru: "День благодарения", en: "Thanksgiving" },
-  TowelDay: { ru: "День полотенца", en: "Towel Day" },
-  UFODay: { ru: "День НЛО", en: "UFO Day" },
-  USIndependenceDay: { ru: "День независимости США", en: "US Independence Day" },
-  ValentinesDay: { ru: "День святого Валентина", en: "Valentine's Day" },
-  VeganDay: { ru: "День вегана", en: "Vegan Day" },
-  WritersDay: { ru: "День писателя", en: "Writer's Day" }
-};
-
-const OBJECTIVE_TYPE_LABEL_OVERRIDES = {
-  CarpRiftsObjective: { ru: "Открыть разломы карпов", en: "Open carp rifts objective" },
-  DieObjective: { ru: "Погибнуть", en: "Die objective" },
-  DoorjackObjective: { ru: "Взлом дверей", en: "Doorjack objective" },
-  EscapeShuttleObjective: { ru: "Побег на шаттле", en: "Escape on shuttle objective" },
-  EscapeThiefShuttleObjective: { ru: "Побег вора на шаттле", en: "Thief shuttle escape objective" },
-  HijackTradeStationObjective: { ru: "Угон торговой станции", en: "Hijack trade station objective" },
-  KillRandomHeadObjective: { ru: "Устранить случайного главу", en: "Kill random head objective" },
-  KillRandomPersonObjective: { ru: "Устранить случайного персонажа", en: "Kill random person objective" },
-  KillStationAiObjective: { ru: "Устранить ИИ станции", en: "Kill station AI objective" },
-  MassArrestObjective: { ru: "Массовые аресты", en: "Mass arrest objective" },
-  ParadoxCloneKillObjective: { ru: "Устранение парадоксального клона", en: "Paradox clone kill objective" },
-  ParadoxCloneLivingObjective: { ru: "Выживание парадоксального клона", en: "Paradox clone survival objective" },
-  RandomTraitorAliveObjective: { ru: "Сохранить предателя в живых", en: "Keep fellow traitor alive objective" },
-  RandomTraitorProgressObjective: { ru: "Помочь прогрессу предателя", en: "Help fellow traitor progress objective" },
-  SpiderChargeObjective: { ru: "Подрыв паучьего заряда", en: "Spider charge objective" },
-  StealResearchObjective: { ru: "Кража исследований", en: "Steal research objective" },
-  SupercritAnomaliesObjective: { ru: "Вывести аномалии в сверхкрит", en: "Supercritical anomalies objective" },
-  TerrorObjective: { ru: "Террор", en: "Terror objective" },
-  WizardDemonstrateObjective: { ru: "Продемонстрировать силу волшебника", en: "Wizard demonstration objective" },
-  WizardSurviveObjective: { ru: "Выжить волшебником", en: "Wizard survival objective" }
-};
-
-const OBJECTIVE_TYPE_TOKEN_RU = {
-  Altar: "алтарь",
-  Ame: "ДАМ",
-  Animal: "животное",
-  Base: "базовая",
-  Bedsheet: "простыня",
-  Bingus: "Бингус",
-  Bomb: "бомба",
-  Booze: "алко",
-  Captain: "капитан",
-  Cargo: "карго",
-  Cards: "карты",
-  Cartridge: "картридж",
-  Chem: "хим",
-  Chief: "шеф",
-  Circuitboard: "плата",
-  Clipboard: "планшет",
-  Clone: "клон",
-  Clothing: "одежда",
-  Cloak: "плащ",
-  CMO: "главврач",
-  Code: "коды",
-  Collection: "коллекция",
-  Corgi: "корги",
-  Crew: "экипаж",
-  Demonstrate: "демонстрация",
-  Dispenser: "раздатчик",
-  Door: "дверь",
-  Dragon: "дракон",
-  Engineer: "инженер",
-  Energy: "энергетический",
-  Eyes: "очки",
-  Fab: "фаб",
-  Fax: "факс",
-  Flatpack: "упаковка",
-  Flippo: "Флиппо",
-  Free: "свободная",
-  Freezer: "морозильник",
-  Gun: "пистолет",
-  Hand: "ручной",
-  Handguns: "пистолеты",
-  Hat: "шляпа",
-  Head: "голова",
-  Heater: "нагреватель",
-  Help: "помощь",
-  Huds: "HUD",
-  Hypospray: "гипоспрей",
-  Ian: "Иан",
-  ID: "ID",
-  Hijack: "угон",
-  Jetpack: "джетпак",
-  Keep: "сохранение",
-  Kill: "устранение",
-  Knuckle: "кастет",
-  LAMP: "ЛАМП",
-  List: "список",
-  Living: "выживание",
-  Magboots: "магбуты",
-  Magnum: "магнум",
-  Mail: "почта",
-  Mass: "массовый",
-  McGriff: "МакГрифф",
-  Meat: "мясо",
-  Medical: "медицинский",
-  Monitor: "монитор",
-  Morty: "Морти",
-  Nanotrasen: "Нанотрейзен",
-  Neck: "шея",
-  Ninja: "ниндзя",
-  Nuclear: "ядерный",
-  Nuke: "нюк",
-  Objective: "цель",
-  Officer: "офицер",
-  Part: "часть",
-  Paradox: "парадокс",
-  Person: "персонаж",
-  Plant: "растение",
-  Progress: "прогресс",
-  RD: "НИО",
-  Random: "случайный",
-  Renault: "Рено",
-  Research: "исследования",
-  Remote: "пульт",
-  Shiva: "Шива",
-  Social: "социальная",
-  Spider: "паучий",
-  Stamp: "штамп",
-  Station: "станция",
-  Steal: "кража",
-  Structure: "структура",
-  Survive: "выживание",
-  Sword: "меч",
-  Target: "цель",
-  Tech: "тех",
-  Technology: "технологический",
-  Teg: "Тег",
-  Teleporter: "телепортер",
-  Terror: "террор",
-  Thief: "вор",
-  Toilet: "туалет",
-  Toolbelt: "пояс для инструментов",
-  Trade: "торговый",
-  Traitor: "предатель",
-  Tropico: "Тропико",
-  Walter: "Вальтер",
-  Wanted: "разыскиваемых",
-  Warden: "смотритель",
-  Wizard: "волшебник",
-  Xeno: "ксено",
-  Artifact: "артефакт"
-};
-
-function splitCamelTokens(value) {
-  return value
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-}
-
-function translateObjectivePhraseRu(value) {
-  return splitCamelTokens(value)
-    .map(token => OBJECTIVE_TYPE_TOKEN_RU[token] ?? token)
-    .join(" ");
-}
-
-function buildObjectiveTypeRussianLabel(id) {
-  const override = OBJECTIVE_TYPE_LABEL_OVERRIDES[id];
-  if (override) {
-    return override.ru;
-  }
-
-  const raw = id.replace(/Objective$/, "");
-
-  if (raw.startsWith("Base")) {
-    const phrase = translateObjectivePhraseRu(raw.slice(4));
-    return phrase ? `Базовая цель: ${phrase}` : "Базовая цель";
-  }
-
-  if (raw.endsWith("StealCollection")) {
-    return `Кража коллекции: ${translateObjectivePhraseRu(raw.slice(0, -"StealCollection".length))}`;
-  }
-
-  if (raw.endsWith("StealStructure")) {
-    return `Кража структуры: ${translateObjectivePhraseRu(raw.slice(0, -"StealStructure".length))}`;
-  }
-
-  if (raw.endsWith("StealAnimal")) {
-    return `Кража животного: ${translateObjectivePhraseRu(raw.slice(0, -"StealAnimal".length))}`;
-  }
-
-  if (raw.endsWith("Steal")) {
-    return `Кража: ${translateObjectivePhraseRu(raw.slice(0, -"Steal".length))}`;
-  }
-
-  if (raw.endsWith("Survive")) {
-    return `Выживание: ${translateObjectivePhraseRu(raw.slice(0, -"Survive".length))}`;
-  }
-
-  if (raw.endsWith("Kill")) {
-    return `Устранение: ${translateObjectivePhraseRu(raw.slice(0, -"Kill".length))}`;
-  }
-
-  if (raw.endsWith("Living")) {
-    return `Выживание: ${translateObjectivePhraseRu(raw.slice(0, -"Living".length))}`;
-  }
-
-  if (raw.endsWith("HelpProgress")) {
-    return `Помощь прогрессу: ${translateObjectivePhraseRu(raw.slice(0, -"HelpProgress".length))}`;
-  }
-
-  if (raw.endsWith("KeepAlive")) {
-    return `Сохранить в живых: ${translateObjectivePhraseRu(raw.slice(0, -"KeepAlive".length))}`;
-  }
-
-  if (raw.endsWith("Demonstrate")) {
-    return `Демонстрация: ${translateObjectivePhraseRu(raw.slice(0, -"Demonstrate".length))}`;
-  }
-
-  return translateObjectivePhraseRu(raw);
-}
-
-const OBJECTIVE_TYPE_LABELS = Object.fromEntries(
-  VALUE_DICTIONARIES.objectiveTypes.map(id => [
-    id,
-    {
-      ru: buildObjectiveTypeRussianLabel(id),
-      en: OBJECTIVE_TYPE_LABEL_OVERRIDES[id]?.en ?? humanizeDictionaryValue(id)
-    }
-  ])
-);
-
-export const LOCALIZED_DICTIONARY_LABELS = {
-  gameModes: GAME_MODE_LABELS,
-  eventTags: EVENT_TAG_LABELS,
-  objectiveTypes: OBJECTIVE_TYPE_LABELS,
-  jobs: {
-    AtmosphericTechnician: { ru: "Атмосферный техник", en: "Atmospheric Technician" },
-    Bartender: { ru: "Бармен", en: "Bartender" },
-    Botanist: { ru: "Ботаник", en: "Botanist" },
-    Captain: { ru: "Капитан", en: "Captain" },
-    CargoTechnician: { ru: "Грузчик", en: "Cargo Technician" },
-    Chaplain: { ru: "Священник", en: "Chaplain" },
-    Chef: { ru: "Повар", en: "Chef" },
-    Chemist: { ru: "Химик", en: "Chemist" },
-    ChiefEngineer: { ru: "Старший инженер", en: "Chief Engineer" },
-    ChiefMedicalOfficer: { ru: "Главный врач", en: "Chief Medical Officer" },
-    Clown: { ru: "Клоун", en: "Clown" },
-    Detective: { ru: "Детектив", en: "Detective" },
-    HeadOfPersonnel: { ru: "Глава персонала", en: "Head of Personnel" },
-    HeadOfSecurity: { ru: "Глава службы безопасности", en: "Head of Security" },
-    Janitor: { ru: "Уборщик", en: "Janitor" },
-    Lawyer: { ru: "Юрист", en: "Lawyer" },
-    Librarian: { ru: "Библиотекарь", en: "Librarian" },
-    MedicalDoctor: { ru: "Врач", en: "Medical Doctor" },
-    MedicalIntern: { ru: "Интерн", en: "Medical Intern" },
-    Mime: { ru: "Мим", en: "Mime" },
-    Musician: { ru: "Музыкант", en: "Musician" },
-    Paramedic: { ru: "Парамедик", en: "Paramedic" },
-    Passenger: { ru: "Пассажир", en: "Passenger" },
-    Psychologist: { ru: "Психолог", en: "Psychologist" },
-    Quartermaster: { ru: "Квартирмейстер", en: "Quartermaster" },
-    Reporter: { ru: "Репортёр", en: "Reporter" },
-    ResearchAssistant: { ru: "Научный ассистент", en: "Research Assistant" },
-    ResearchDirector: { ru: "Научный руководитель", en: "Research Director" },
-    SalvageSpecialist: { ru: "Утилизатор", en: "Salvage Specialist" },
-    Scientist: { ru: "Учёный", en: "Scientist" },
-    SecurityCadet: { ru: "Кадет СБ", en: "Security Cadet" },
-    SecurityOfficer: { ru: "Офицер СБ", en: "Security Officer" },
-    ServiceWorker: { ru: "Сервисный работник", en: "Service Worker" },
-    StationAi: { ru: "ИИ станции", en: "Station AI" },
-    StationEngineer: { ru: "Инженер", en: "Station Engineer" },
-    TechnicalAssistant: { ru: "Технический ассистент", en: "Technical Assistant" },
-    Warden: { ru: "Смотритель", en: "Warden" },
-	Roboticist: { ru: "Робототехник", en: "Roboticist" },
-	Boxer: { ru: "Боксёр", en: "Boxer" },
-	Zookeeper: { ru: "Зоотехник", en: "Zookeeper" },
-  },
-  departments: {
-    Cargo: { ru: "Снабжение", en: "Cargo" },
-    CentralCommand: { ru: "Центральное командование", en: "Central Command" },
-    Civilian: { ru: "Сервисный", en: "Civilian" },
-    Command: { ru: "Командование", en: "Command" },
-    Engineering: { ru: "Инженерный", en: "Engineering" },
-    Medical: { ru: "Медицинский", en: "Medical" },
-    Science: { ru: "Научный", en: "Science" },
-    Security: { ru: "Служба безопасности", en: "Security" },
-  },
-  species: {
-    Arachnid: { ru: "Арахнид", en: "Arachnid" },
-    Diona: { ru: "Диона", en: "Diona" },
-    Dwarf: { ru: "Дворф", en: "Dwarf" },
-    Human: { ru: "Человек", en: "Human" },
-    Moth: { ru: "Моль", en: "Moth" },
-    Reptilian: { ru: "Рептилоид", en: "Reptilian" },
-    SlimePerson: { ru: "Слаймолюд", en: "Slime Person" },
-    Vox: { ru: "Вокс", en: "Vox" },
-    Vulpkanin: { ru: "Вульпканин", en: "Vulpkanin" }
-  },
-  sex: {
-    Female: { ru: "Женский", en: "Female" },
-    Male: { ru: "Мужской", en: "Male" },
-    Unsexed: { ru: "Бесполый", en: "Unsexed" }
-  },
-  traits: {
-    Accentless: { ru: "Без акцента", en: "Accentless" },
-    Blindness: { ru: "Слепота", en: "Blindness" },
-    FrenchAccent: { ru: "Французский акцент", en: "French Accent" },
-    FrontalLisp: { ru: "Шепелявость", en: "Frontal Lisp" },
-    GermanAccent: { ru: "Немецкий акцент", en: "German Accent" },
-    Hemophilia: { ru: "Гемофилия", en: "Hemophilia" },
-    ImpairedMobility: { ru: "Ограниченная подвижность", en: "Impaired Mobility" },
-    Liar: { ru: "Лжец", en: "Liar" },
-    LightweightDrunk: { ru: "Легко пьянеет", en: "Lightweight Drunk" },
-    Monochromacy: { ru: "Монохромия", en: "Monochromacy" },
-    Muted: { ru: "Немота", en: "Muted" },
-    Narcolepsy: { ru: "Нарколепсия", en: "Narcolepsy" },
-    Pacifist: { ru: "Пацифист", en: "Pacifist" },
-    PainNumbness: { ru: "Нечувствительность к боли", en: "Pain Numbness" },
-    Paracusia: { ru: "Паракузия", en: "Paracusia" },
-    PoorVision: { ru: "Плохое зрение", en: "Poor Vision" },
-    ScottishAccent: { ru: "Шотландский акцент", en: "Scottish Accent" },
-    Snoring: { ru: "Храп", en: "Snoring" },
-    SocialAnxiety: { ru: "Социальная тревожность", en: "Social Anxiety" },
-    SouthernAccent: { ru: "Южный акцент", en: "Southern Accent" },
-    SpanishAccent: { ru: "Испанский акцент", en: "Spanish Accent" },
-    Unrevivable: { ru: "Неоживляемый", en: "Unrevivable" }
-  },
-  antagRoles: {
-    Changeling: { ru: "Генокрад", en: "Changeling" },
-    Dragon: { ru: "Космический дракон", en: "Space Dragon" },
-    GenericSiliconAntagonist: { ru: "Кремниевый антагонист", en: "Silicon Antagonist" },
-    HeadRev: { ru: "Глава революции", en: "Head Revolutionary" },
-    InitialInfected: { ru: "Нулевой заражённый", en: "Initial Infected" },
-    MothershipCore: { ru: "Ядро ксеноборга", en: "Xenoborg Core" },
-    Nukeops: { ru: "Ядерный оперативник", en: "Nuclear Operative" },
-    NukeopsCommander: { ru: "Командир ядерных оперативников", en: "Nuclear Operative Commander" },
-    NukeopsMedic: { ru: "Медик ядерных оперативников", en: "Nuclear Operative Corpsman" },
-    ParadoxClone: { ru: "Парадоксальный клон", en: "Paradox Clone" },
-    Rev: { ru: "Революционер", en: "Revolutionary" },
-    SpaceNinja: { ru: "Космический ниндзя", en: "Space Ninja" },
-    SubvertedSilicon: { ru: "Взломанный киборг", en: "Subverted Silicon" },
-    Survivor: { ru: "Выживший", en: "Survivor" },
-    Thief: { ru: "Вор", en: "Thief" },
-    Traitor: { ru: "Предатель", en: "Traitor" },
-    TraitorSleeper: { ru: "Спящий агент Синдиката", en: "Syndicate Sleeper Agent" },
-    Wizard: { ru: "Волшебник", en: "Wizard" },
-    Xenoborg: { ru: "Ксеноборг", en: "Xenoborg" },
-    Zombie: { ru: "Зомби", en: "Zombie" }
-  }
+    { id: "AltarNanotrasenStealObjective", labels: { ru: "Кража: алтарь Нанотрейзен", en: "Altar Nanotrasen Steal Objective" }, displayWeight: 60 },
+    { id: "AmePartFlatpackStealObjective", labels: { ru: "Кража: ДАМ часть упаковка", en: "Ame Part Flatpack Steal Objective" }, displayWeight: 60 },
+    { id: "BaseCaptainObjective", labels: { ru: "Базовая цель: капитан", en: "Base Captain Objective" }, displayWeight: 10 },
+    { id: "BaseChangelingObjective", labels: { ru: "Базовая цель: Changeling", en: "Base Changeling Objective" }, displayWeight: 10 },
+    { id: "BaseCMOStealObjective", labels: { ru: "Базовая цель: главврач кража", en: "Base CMO Steal Objective" }, displayWeight: 10 },
+    { id: "BaseCodeObjective", labels: { ru: "Базовая цель: коды", en: "Base Code Objective" }, displayWeight: 10 },
+    { id: "BaseDragonObjective", labels: { ru: "Базовая цель: дракон", en: "Base Dragon Objective" }, displayWeight: 10 },
+    { id: "BaseFreeObjective", labels: { ru: "Базовая цель: свободная", en: "Base Free Objective" }, displayWeight: 10 },
+    { id: "BaseHelpProgressObjective", labels: { ru: "Базовая цель: помощь прогресс", en: "Base Help Progress Objective" }, displayWeight: 10 },
+    { id: "BaseKeepAliveObjective", labels: { ru: "Базовая цель: сохранение Alive", en: "Base Keep Alive Objective" }, displayWeight: 10 },
+    { id: "BaseKillObjective", labels: { ru: "Базовая цель: устранение", en: "Base Kill Objective" }, displayWeight: 10 },
+    { id: "BaseLivingObjective", labels: { ru: "Базовая цель: выживание", en: "Base Living Objective" }, displayWeight: 10 },
+    { id: "BaseNinjaObjective", labels: { ru: "Базовая цель: ниндзя", en: "Base Ninja Objective" }, displayWeight: 10 },
+    { id: "BaseObjective", labels: { ru: "Базовая цель", en: "Base Objective" }, displayWeight: 10 },
+    { id: "BaseParadoxCloneObjective", labels: { ru: "Базовая цель: парадокс клон", en: "Base Paradox Clone Objective" }, displayWeight: 10 },
+    { id: "BaseRDStealObjective", labels: { ru: "Базовая цель: НИО кража", en: "Base RD Steal Objective" }, displayWeight: 10 },
+    { id: "BaseSocialObjective", labels: { ru: "Базовая цель: социальная", en: "Base Social Objective" }, displayWeight: 10 },
+    { id: "BaseStealObjective", labels: { ru: "Базовая цель: кража", en: "Base Steal Objective" }, displayWeight: 10 },
+    { id: "BaseSurviveObjective", labels: { ru: "Базовая цель: выживание", en: "Base Survive Objective" }, displayWeight: 10 },
+    { id: "BaseTargetObjective", labels: { ru: "Базовая цель: цель", en: "Base Target Objective" }, displayWeight: 10 },
+    { id: "BaseThiefObjective", labels: { ru: "Базовая цель: вор", en: "Base Thief Objective" }, displayWeight: 10 },
+    { id: "BaseThiefStealAnimalObjective", labels: { ru: "Базовая цель: вор кража животное", en: "Base Thief Steal Animal Objective" }, displayWeight: 10 },
+    { id: "BaseThiefStealCollectionObjective", labels: { ru: "Базовая цель: вор кража коллекция", en: "Base Thief Steal Collection Objective" }, displayWeight: 10 },
+    { id: "BaseThiefStealObjective", labels: { ru: "Базовая цель: вор кража", en: "Base Thief Steal Objective" }, displayWeight: 10 },
+    { id: "BaseThiefStealStructureObjective", labels: { ru: "Базовая цель: вор кража структура", en: "Base Thief Steal Structure Objective" }, displayWeight: 10 },
+    { id: "BaseTraitorObjective", labels: { ru: "Базовая цель: предатель", en: "Base Traitor Objective" }, displayWeight: 10 },
+    { id: "BaseTraitorSocialObjective", labels: { ru: "Базовая цель: предатель социальная", en: "Base Traitor Social Objective" }, displayWeight: 10 },
+    { id: "BaseTraitorStealObjective", labels: { ru: "Базовая цель: предатель кража", en: "Base Traitor Steal Objective" }, displayWeight: 10 },
+    { id: "BaseWizardObjective", labels: { ru: "Базовая цель: волшебник", en: "Base Wizard Objective" }, displayWeight: 10 },
+    { id: "BingusStealObjective", labels: { ru: "Кража: Бингус", en: "Bingus Steal Objective" }, displayWeight: 60 },
+    { id: "BoozeDispenserStealObjective", labels: { ru: "Кража: алко раздатчик", en: "Booze Dispenser Steal Objective" }, displayWeight: 60 },
+    { id: "CaptainGunStealObjective", labels: { ru: "Кража: капитан пистолет", en: "Captain Gun Steal Objective" }, displayWeight: 60 },
+    { id: "CaptainIDStealObjective", labels: { ru: "Кража: капитан ID", en: "Captain ID Steal Objective" }, displayWeight: 60 },
+    { id: "CaptainJetpackStealObjective", labels: { ru: "Кража: капитан джетпак", en: "Captain Jetpack Steal Objective" }, displayWeight: 60 },
+    { id: "CaptainSwordStealObjective", labels: { ru: "Кража: капитан меч", en: "Captain Sword Steal Objective" }, displayWeight: 60 },
+    { id: "CargoShuttleCircuitboardStealObjective", labels: { ru: "Кража: карго Shuttle плата", en: "Cargo Shuttle Circuitboard Steal Objective" }, displayWeight: 60 },
+    { id: "CarpRiftsObjective", labels: { ru: "Открыть разломы карпов", en: "Open carp rifts objective" }, displayWeight: 60 },
+    { id: "ChangelingSurviveObjective", labels: { ru: "Выживание: Changeling", en: "Changeling Survive Objective" }, displayWeight: 60 },
+    { id: "ChemDispenserStealObjective", labels: { ru: "Кража: хим раздатчик", en: "Chem Dispenser Steal Objective" }, displayWeight: 60 },
+    { id: "ChiefEngineerToolbeltStealObjective", labels: { ru: "Кража: шеф инженер пояс для инструментов", en: "Chief Engineer Toolbelt Steal Objective" }, displayWeight: 60 },
+    { id: "ClipboardStealObjective", labels: { ru: "Кража: планшет", en: "Clipboard Steal Objective" }, displayWeight: 60 },
+    { id: "ClothingEyesHudsStealCollectionObjective", labels: { ru: "Кража коллекции: одежда очки HUD", en: "Clothing Eyes Huds Steal Collection Objective" }, displayWeight: 60 },
+    { id: "ClothingHeadHatWardenStealObjective", labels: { ru: "Кража: одежда голова шляпа смотритель", en: "Clothing Head Hat Warden Steal Objective" }, displayWeight: 60 },
+    { id: "ClothingHeadsetAltMedicalStealObjective", labels: { ru: "Кража: одежда Headset Alt медицинский", en: "Clothing Headset Alt Medical Steal Objective" }, displayWeight: 60 },
+    { id: "ClothingNeckClownmedalStealObjective", labels: { ru: "Кража: одежда шея Clownmedal", en: "Clothing Neck Clownmedal Steal Objective" }, displayWeight: 60 },
+    { id: "CMOCrewMonitorStealObjective", labels: { ru: "Кража: главврач экипаж монитор", en: "CMO Crew Monitor Steal Objective" }, displayWeight: 60 },
+    { id: "CMOHyposprayStealObjective", labels: { ru: "Кража: главврач гипоспрей", en: "CMO Hypospray Steal Objective" }, displayWeight: 60 },
+    { id: "CorgiMeatStealObjective", labels: { ru: "Кража: корги мясо", en: "Corgi Meat Steal Objective" }, displayWeight: 60 },
+    { id: "DieObjective", labels: { ru: "Погибнуть", en: "Die objective" }, displayWeight: 60 },
+    { id: "DoorjackObjective", labels: { ru: "Взлом дверей", en: "Doorjack objective" }, displayWeight: 60 },
+    { id: "DoorRemoteStealCollectionObjective", labels: { ru: "Кража коллекции: дверь пульт", en: "Door Remote Steal Collection Objective" }, displayWeight: 60 },
+    { id: "DragonSurviveObjective", labels: { ru: "Выживание: дракон", en: "Dragon Survive Objective" }, displayWeight: 60 },
+    { id: "EnergyMagnumStealObjective", labels: { ru: "Кража: энергетический магнум", en: "Energy Magnum Steal Objective" }, displayWeight: 60 },
+    { id: "EscapeShuttleObjective", labels: { ru: "Побег на шаттле", en: "Escape on shuttle objective" }, displayWeight: 60 },
+    { id: "EscapeThiefShuttleObjective", labels: { ru: "Побег вора на шаттле", en: "Thief shuttle escape objective" }, displayWeight: 60 },
+    { id: "FaxMachineCaptainStealObjective", labels: { ru: "Кража: факс Machine капитан", en: "Fax Machine Captain Steal Objective" }, displayWeight: 60 },
+    { id: "FlippoEngravedLighterStealObjective", labels: { ru: "Кража: Флиппо Engraved Lighter", en: "Flippo Engraved Lighter Steal Objective" }, displayWeight: 60 },
+    { id: "FreezerHeaterStealObjective", labels: { ru: "Кража: морозильник нагреватель", en: "Freezer Heater Steal Objective" }, displayWeight: 60 },
+    { id: "HandTeleporterStealObjective", labels: { ru: "Кража: ручной телепортер", en: "Hand Teleporter Steal Objective" }, displayWeight: 60 },
+    { id: "HeadBedsheetStealCollectionObjective", labels: { ru: "Кража коллекции: голова простыня", en: "Head Bedsheet Steal Collection Objective" }, displayWeight: 60 },
+    { id: "HeadCloakStealCollectionObjective", labels: { ru: "Кража коллекции: голова плащ", en: "Head Cloak Steal Collection Objective" }, displayWeight: 60 },
+    { id: "HijackTradeStationObjective", labels: { ru: "Угон торговой станции", en: "Hijack trade station objective" }, displayWeight: 60 },
+    { id: "IanStealObjective", labels: { ru: "Кража: Иан", en: "Ian Steal Objective" }, displayWeight: 60 },
+    { id: "IDCardsStealCollectionObjective", labels: { ru: "Кража коллекции: ID карты", en: "ID Cards Steal Collection Objective" }, displayWeight: 60 },
+    { id: "KillRandomHeadObjective", labels: { ru: "Устранить случайного главу", en: "Kill random head objective" }, displayWeight: 60 },
+    { id: "KillRandomPersonObjective", labels: { ru: "Устранить случайного персонажа", en: "Kill random person objective" }, displayWeight: 60 },
+    { id: "KillStationAiObjective", labels: { ru: "Устранить ИИ станции", en: "Kill station AI objective" }, displayWeight: 60 },
+    { id: "KnuckleDustersStealObjective", labels: { ru: "Кража: кастет Dusters", en: "Knuckle Dusters Steal Objective" }, displayWeight: 60 },
+    { id: "LAMPStealCollectionObjective", labels: { ru: "Кража коллекции: ЛАМП", en: "LAMP Steal Collection Objective" }, displayWeight: 60 },
+    { id: "MagbootsStealObjective", labels: { ru: "Кража: магбуты", en: "Magboots Steal Objective" }, displayWeight: 60 },
+    { id: "MailStealCollectionObjective", labels: { ru: "Кража коллекции: почта", en: "Mail Steal Collection Objective" }, displayWeight: 60 },
+    { id: "MassArrestObjective", labels: { ru: "Массовые аресты", en: "Mass arrest objective" }, displayWeight: 60 },
+    { id: "McGriffStealObjective", labels: { ru: "Кража: Mc Griff", en: "Mc Griff Steal Objective" }, displayWeight: 60 },
+    { id: "MedicalTechFabCircuitboardStealObjective", labels: { ru: "Кража: медицинский тех фаб плата", en: "Medical Tech Fab Circuitboard Steal Objective" }, displayWeight: 60 },
+    { id: "MortyStealObjective", labels: { ru: "Кража: Морти", en: "Morty Steal Objective" }, displayWeight: 60 },
+    { id: "NinjaSurviveObjective", labels: { ru: "Выживание: ниндзя", en: "Ninja Survive Objective" }, displayWeight: 60 },
+    { id: "NuclearBombStealObjective", labels: { ru: "Кража: ядерный бомба", en: "Nuclear Bomb Steal Objective" }, displayWeight: 60 },
+    { id: "NukeDiskStealObjective", labels: { ru: "Кража: нюк Disk", en: "Nuke Disk Steal Objective" }, displayWeight: 60 },
+    { id: "OfficerHandgunsStealCollectionObjective", labels: { ru: "Кража коллекции: офицер пистолеты", en: "Officer Handguns Steal Collection Objective" }, displayWeight: 60 },
+    { id: "ParadoxCloneKillObjective", labels: { ru: "Устранение парадоксального клона", en: "Paradox clone kill objective" }, displayWeight: 60 },
+    { id: "ParadoxCloneLivingObjective", labels: { ru: "Выживание парадоксального клона", en: "Paradox clone survival objective" }, displayWeight: 60 },
+    { id: "PlantRDStealObjective", labels: { ru: "Кража: растение НИО", en: "Plant RD Steal Objective" }, displayWeight: 60 },
+    { id: "RandomTraitorAliveObjective", labels: { ru: "Сохранить предателя в живых", en: "Keep fellow traitor alive objective" }, displayWeight: 60 },
+    { id: "RandomTraitorProgressObjective", labels: { ru: "Помочь прогрессу предателя", en: "Help fellow traitor progress objective" }, displayWeight: 60 },
+    { id: "RDHardsuitStealObjective", labels: { ru: "Кража: НИО Hardsuit", en: "RD Hardsuit Steal Objective" }, displayWeight: 60 },
+    { id: "RenaultStealObjective", labels: { ru: "Кража: Рено", en: "Renault Steal Objective" }, displayWeight: 60 },
+    { id: "ShivaStealObjective", labels: { ru: "Кража: Шива", en: "Shiva Steal Objective" }, displayWeight: 60 },
+    { id: "SpiderChargeObjective", labels: { ru: "Подрыв паучьего заряда", en: "Spider charge objective" }, displayWeight: 60 },
+    { id: "StampStealCollectionObjective", labels: { ru: "Кража коллекции: штамп", en: "Stamp Steal Collection Objective" }, displayWeight: 60 },
+    { id: "StealResearchObjective", labels: { ru: "Кража исследований", en: "Steal research objective" }, displayWeight: 60 },
+    { id: "SupercritAnomaliesObjective", labels: { ru: "Вывести аномалии в сверхкрит", en: "Supercritical anomalies objective" }, displayWeight: 60 },
+    { id: "TechnologyDiskStealCollectionObjective", labels: { ru: "Кража коллекции: технологический Disk", en: "Technology Disk Steal Collection Objective" }, displayWeight: 60 },
+    { id: "TegStealObjective", labels: { ru: "Кража: Тег", en: "Teg Steal Objective" }, displayWeight: 60 },
+    { id: "TerrorObjective", labels: { ru: "Террор", en: "Terror objective" }, displayWeight: 60 },
+    { id: "ToiletGoldenStealObjective", labels: { ru: "Кража: туалет Golden", en: "Toilet Golden Steal Objective" }, displayWeight: 60 },
+    { id: "TropicoStealObjective", labels: { ru: "Кража: Тропико", en: "Tropico Steal Objective" }, displayWeight: 60 },
+    { id: "WalterStealObjective", labels: { ru: "Кража: Вальтер", en: "Walter Steal Objective" }, displayWeight: 60 },
+    { id: "WantedListCartridgeStealObjective", labels: { ru: "Кража: разыскиваемых список картридж", en: "Wanted List Cartridge Steal Objective" }, displayWeight: 60 },
+    { id: "WizardDemonstrateObjective", labels: { ru: "Продемонстрировать силу волшебника", en: "Wizard demonstration objective" }, displayWeight: 60 },
+    { id: "WizardSurviveObjective", labels: { ru: "Выжить волшебником", en: "Wizard survival objective" }, displayWeight: 60 },
+    { id: "XenoArtifactStealObjective", labels: { ru: "Кража: ксено артефакт", en: "Xeno Artifact Steal Objective" }, displayWeight: 60 },
+  ],
+  gameModes: [
+    { id: "AllAtOnce", labels: { ru: "Все и сразу", en: "All At Once" }, displayWeight: 60 },
+    { id: "AllerAtOnce", labels: { ru: "Ещё больше и сразу", en: "Aller At Once" }, displayWeight: 60 },
+    { id: "Blob", labels: { ru: "Блоб", en: "Blob" }, displayWeight: 30 },
+    { id: "Changeling", labels: { ru: "Генокрады", en: "Changeling" }, displayWeight: 30 },
+    { id: "CosmicCult", labels: { ru: "Космокульт", en: "Cosmic Cult" }, displayWeight: 30 },
+    { id: "Deathmatch", labels: { ru: "Смертельный матч", en: "Deathmatch" }, displayWeight: 10 },
+    { id: "Dynamic", labels: { ru: "Динамический", en: "Dynamic" }, displayWeight: 60 },
+    { id: "Extended", labels: { ru: "Расширенный", en: "Extended" }, displayWeight: 60 },
+    { id: "Greenshift", labels: { ru: "Гриншифт", en: "Greenshift" }, displayWeight: 60 },
+    { id: "Honkops", labels: { ru: "ХОНК Оперативники", en: "Honkops" }, displayWeight: 30 },
+    { id: "KesslerSyndrome", labels: { ru: "Синдром Кесслера", en: "Kessler Syndrome" }, displayWeight: 60 },
+    { id: "NukeLing", labels: { ru: "Ядерные Оперативники", en: "Nuke Ling" }, displayWeight: 30 },
+    { id: "Nukeops", labels: { ru: "Ядерные оперативники", en: "Nuclear Operatives" }, displayWeight: 60 },
+    { id: "NukeTraitor", labels: { ru: "Ядерные Оперативники и предатели", en: "Nuke Traitor" }, displayWeight: 30 },
+    { id: "OopsAllThieves", labels: { ru: "Упс, все воры!", en: "Oops All Thieves" }, displayWeight: 30 },
+    { id: "RevLing", labels: { ru: "Революционеры-генокрады", en: "Rev Ling" }, displayWeight: 30 },
+    { id: "Revolutionary", labels: { ru: "Революция", en: "Revolutionary" }, displayWeight: 60 },
+    { id: "RevTraitor", labels: { ru: "Революционеры-предатели", en: "Rev Traitor" }, displayWeight: 30 },
+    { id: "Sandbox", labels: { ru: "Песочница", en: "Sandbox" }, displayWeight: 60 },
+    { id: "Secret", labels: { ru: "Секрет", en: "Secret" }, displayWeight: 60 },
+    { id: "SecretCosmicCult", labels: { ru: "Секрет Космокульт", en: "Secret Cosmic Cult" }, displayWeight: 30 },
+    { id: "SecretPlusAdmeme", labels: { ru: "Секрет+ Хаос", en: "Secret Plus Admeme" }, displayWeight: 30 },
+    { id: "SecretPlusLow", labels: { ru: "Секрет+ Лёгкий", en: "Secret Plus Low" }, displayWeight: 30 },
+    { id: "SecretPlusLowpop", labels: { ru: "Секрет+ для малого онлайна", en: "Secret Plus Lowpop" }, displayWeight: 30 },
+    { id: "SecretPlusMid", labels: { ru: "Секрет+ Средний", en: "Secret Plus Mid" }, displayWeight: 30 },
+    { id: "Shadowling", labels: { ru: "Тенеморфы", en: "Shadowling" }, displayWeight: 30 },
+    { id: "Survival", labels: { ru: "Выживание", en: "Survival" }, displayWeight: 60 },
+    { id: "SurvivalPlusMid", labels: { ru: "Выживание+", en: "Survival Plus Mid" }, displayWeight: 30 },
+    { id: "TheGhost", labels: { ru: "Призрак", en: "The Ghost" }, displayWeight: 10 },
+    { id: "TheGuide", labels: { ru: "Путеводитель", en: "The Guide" }, displayWeight: 30 },
+    { id: "Traitor", labels: { ru: "Предатели", en: "Traitor" }, displayWeight: 100 },
+    { id: "Traitorling", labels: { ru: "Генокрады и предатели", en: "Traitorling" }, displayWeight: 30 },
+    { id: "Wizard", labels: { ru: "Волшебник", en: "Wizard" }, displayWeight: 60 },
+    { id: "Xenoborgs", labels: { ru: "Ксеноборги", en: "Xenoborgs" }, displayWeight: 60 },
+    { id: "Xenomorphs", labels: { ru: "Ксеноморфы", en: "Xenomorphs" }, displayWeight: 30 },
+    { id: "Zombie", labels: { ru: "Зомби", en: "Zombie" }, displayWeight: 60 },
+    { id: "Zombieteors", labels: { ru: "Зомби-метеоры", en: "Zombieteors" }, displayWeight: 60 },
+  ],
 };

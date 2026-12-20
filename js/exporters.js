@@ -1,420 +1,150 @@
-import { PREDICATE_OPERATORS, REVEAL_TYPES, TEXT_BINDING_SOURCES, VISIBILITY_TYPES } from "./constants.js";
-import { getAllIntentions, getAllSlots } from "./draft.js";
-import { fileSafeName, nonEmpty, slugifyIdentifier, splitTagsInput } from "./utils.js";
-import { validateDraft } from "./validation.js";
+import { Document } from "yaml";
+import { TEXT_FIELDS, standardOocLocale } from "./constants.js";
+import { getField } from "./catalogs.js";
+import { allVariants, scenarioId, syncFtlKeys, usesField } from "./draft.js";
+import { exportWeights } from "./probabilities.js";
+import { conditionInput, hasNonFinite, inputs, readNumber, skipRatio, validInput } from "./input-rules.js";
 
-function yamlScalar(value) {
-  if (typeof value === "boolean") {
-    return value ? "true" : "false";
+// Resolve shared keys only for export. Each tab keeps its own editable copy.
+function exportKeys(draft) {
+  const used = new Set(draft.reserved);
+  const items = allVariants(draft);
+  const shared = new Map();
+  for (const item of items) {
+    if (standardOocLocale(item.text.infoOOC)) used.delete(item.keys.infoOOC);
   }
-
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? `${value}` : "0";
-  }
-
-  const text = `${value ?? ""}`;
-  if (text.length === 0) {
-    return "\"\"";
-  }
-
-  if (/^(true|false|null|~)$/i.test(text)) {
-    return `"${text}"`;
-  }
-
-  if (/^[A-Za-z0-9_.\/:-]+$/.test(text)) {
-    return text;
-  }
-
-  return `"${text
-    .replace(/\\/g, "\\\\")
-    .replace(/"/g, '\\"')
-    .replace(/\n/g, "\\n")}"`;
-}
-
-function yamlInlineList(values) {
-  return `[${values.map(item => yamlScalar(item)).join(", ")}]`;
-}
-
-function appendLine(lines, indent, text) {
-  lines.push(`${"  ".repeat(indent)}${text}`);
-}
-
-function intentionLocKeys(intentionId) {
-  const slug = slugifyIdentifier(intentionId || "intention");
-  return {
-    nameLoc: `intentions-${slug}-name`,
-    summaryLoc: `intentions-${slug}-summary`,
-    descriptionLoc: `intentions-${slug}-description`,
-    oocInfoLoc: `intentions-${slug}-ooc-info`,
-    copyableTextLoc: `intentions-${slug}-copy`,
-    hiddenLabelLoc: `intentions-${slug}-hidden-label`
-  };
-}
-
-function normalizeIntentionForExport(intention) {
-  const tags = splitTagsInput(intention.tagsInput ?? intention.tags ?? []);
-  return {
-    ...intention,
-    tags
-  };
-}
-
-function serializePredicate(predicate) {
-  const normalized = {
-    scope: predicate.scope,
-    field: predicate.field,
-    operator: predicate.operator,
-    key: predicate.key ?? "",
-    value: predicate.value ?? "",
-    values: Array.isArray(predicate.values) ? predicate.values.filter(item => nonEmpty(item)) : [],
-    valueFrom: predicate.valueFrom ?? "",
-    valueTo: predicate.valueTo ?? "",
-    compareTo: predicate.compareTo?.slotId
-      ? {
-          scope: predicate.compareTo.scope,
-          slotId: predicate.compareTo.slotId,
-          field: predicate.compareTo.field
-        }
-      : null
-  };
-
-  if (normalized.operator === PREDICATE_OPERATORS.sameAs || normalized.operator === PREDICATE_OPERATORS.notSameAs) {
-    normalized.value = "";
-    normalized.values = [];
-    normalized.valueFrom = "";
-    normalized.valueTo = "";
-  }
-
-  return normalized;
-}
-
-function computeRequiredCrewGroups(draft, slotBuildOrder) {
-  const slotById = new Map(getAllSlots(draft).map(slot => [slot.slotId, slot]));
-  const requiredGroups = new Map();
-  let nextGroupId = 0;
-
-  function createGroup(slotId) {
-    const groupId = `group-${nextGroupId}`;
-    nextGroupId += 1;
-    requiredGroups.set(slotId, groupId);
-    return groupId;
-  }
-
-  for (const slotId of slotBuildOrder) {
-    const slot = slotById.get(slotId);
-    if (!slot || slot.required !== true) {
-      continue;
+  for (const item of items) {
+    for (const field of TEXT_FIELDS) {
+      if (field !== "infoOOC" || !standardOocLocale(item.text[field])) used.add(item.keys[field]);
     }
+  }
+  for (const item of items) {
+    const locale = standardOocLocale(item.text.infoOOC);
+    if (!locale || shared.has(locale)) continue;
+    const base = `intentions-${scenarioId(draft)}-ooc-info-${locale}`;
+    let key = base;
+    for (let n = 2; used.has(key); n++) key = base + "-" + n;
+    shared.set(locale, key);
+  }
+  return (item, field) => field === "infoOOC"
+    ? shared.get(standardOocLocale(item.text[field])) ?? item.keys[field]
+    : item.keys[field];
+}
 
-    if (slot.slotId === "owner") {
-      createGroup(slot.slotId);
-      continue;
+function scenarioYaml(draft, keyFor) {
+  // The preview can be requested for an incomplete draft or outside the UI.
+  // Never serialize a partial document or replace an invalid number with zero.
+  let invalid = false;
+  function number(profile, raw) {
+    const value = readNumber(profile, raw);
+    if (value === null) invalid = true;
+    return value;
+  }
+  const doc = new Document();
+  const tagged = (tag, fields) => {
+    const node = doc.createNode(fields);
+    node.tag = "!type:" + tag;
+    return node;
+  };
+  function condition(rule, scope) {
+    const fields = { operator: rule.operator };
+    if (!rule.required) fields.required = false;
+    const meta = getField(scope, rule.field);
+    if (scope === "preEntries") {
+      if (hasNonFinite(rule.explicitKey)) invalid = true;
+      if (rule.explicitKey !== undefined) fields.key = rule.explicitKey;
+    } else if (meta?.type === "map") {
+      fields.key = Object.fromEntries(rule.key.map(row => ["Job" + row.job, number(conditionInput(meta), row.count)]));
+    } else if (meta?.type === "duration") {
+      if (!validInput(conditionInput(meta), rule.key)) invalid = true;
+      else fields.key = rule.key.replaceAll(",", ".");
+    } else {
+      fields.key = meta?.type === "int" ? number(conditionInput(meta), rule.key) : rule.key;
     }
+    return tagged(rule.field, fields);
+  }
 
-    if (nonEmpty(slot.bindToSlot)) {
-      const targetGroup = requiredGroups.get(slot.bindToSlot);
-      if (targetGroup) {
-        requiredGroups.set(slot.slotId, targetGroup);
-        continue;
+  const scenario = {
+    type: "intentionScenario", id: scenarioId(draft),
+    category: draft.category, weight: number(inputs.weight, draft.weight)
+  };
+  if (draft.globalEntries.length)
+    scenario.globalEntries = draft.globalEntries.map(rule => condition(rule, "globalEntries"));
+
+  const sources = new Map();
+  for (const target of draft.slots) {
+    for (const rule of target.preEntries) {
+      if (!sources.has(rule.source)) sources.set(rule.source, new Map());
+      const groups = sources.get(rule.source);
+      if (!groups.has(target.id)) groups.set(target.id, []);
+      groups.get(target.id).push(condition(rule, "preEntries"));
+    }
+  }
+
+  scenario.members = Object.fromEntries(draft.slots.map(slot => {
+    const member = {};
+    if (slot.invalidSkip !== undefined || (slot.skipChance !== "" && slot.required !== false)) invalid = true;
+    if (slot.id !== "owner") {
+      if (slot.required !== null) member.required = slot.required;
+      if (!slot.required && slot.skipChance !== "") member.skipChance = number(skipRatio, slot.skipChance);
+    }
+    const weights = exportWeights(slot.intentions);
+    if (!weights) invalid = true;
+    member.intentions = slot.intentions.map((item, index) => {
+      const fields = {};
+      for (const field of TEXT_FIELDS) {
+        if (usesField(item, field)) fields[field] = keyFor(item, field);
       }
-    }
-
-    const reusableGroup = slot.allowSameActorAs
-      .map(candidateSlotId => requiredGroups.get(candidateSlotId))
-      .find(Boolean);
-
-    if (reusableGroup) {
-      requiredGroups.set(slot.slotId, reusableGroup);
-      continue;
-    }
-
-    createGroup(slot.slotId);
-  }
-
-  return requiredGroups;
+      if (slot.id !== "owner") fields.primary = false;
+      if (item.invalidWeight !== undefined || item.invalidChance !== undefined) invalid = true;
+      if (item.explicitWeight && weights) fields.weight = weights[index];
+      if (!validInput(inputs.hiddenTime, item.hiddenTime)) invalid = true;
+      else if (item.hiddenTime) fields.hiddenTime = item.hiddenTime.replaceAll(",", ".");
+      return tagged("Intention", fields);
+    });
+    if (slot.entries.length) member.entries = slot.entries.map(rule => condition(rule, "entries"));
+    if (sources.has(slot.id)) member.preEntries = Object.fromEntries(sources.get(slot.id));
+    return [slot.id, member];
+  }));
+  if (invalid) return null;
+  doc.contents = doc.createNode([scenario]);
+  return `# scenario-title: ${draft.title.replace(/[\r\n]/g, " ")}\n${doc.toString({ lineWidth: 0 })}`;
 }
 
-function computeMinimumRequiredCrew(draft, slotBuildOrder) {
-  const groups = computeRequiredCrewGroups(draft, slotBuildOrder);
-  return new Set(groups.values()).size || 1;
-}
-
-function authoredCrewPredicateSatisfies(predicate, minimumCrew) {
-  if (predicate.field !== "crewCount") {
-    return false;
-  }
-
-  if (!nonEmpty(predicate.value)) {
-    return false;
-  }
-
-  const value = Number(predicate.value);
-  if (!Number.isInteger(value)) {
-    return false;
-  }
-
-  if (predicate.operator === PREDICATE_OPERATORS[">="]) {
-    return value >= minimumCrew;
-  }
-
-  if (predicate.operator === PREDICATE_OPERATORS[">"]) {
-    return value + 1 >= minimumCrew;
-  }
-
-  return false;
-}
-
-function buildSyntheticCrewPredicate(minimumCrew) {
-  return {
-    scope: "round",
-    field: "crewCount",
-    operator: PREDICATE_OPERATORS[">="],
-    key: "",
-    value: `${minimumCrew}`,
-    values: [],
-    valueFrom: "",
-    valueTo: "",
-    compareTo: null
-  };
-}
-
-function appendPredicateYaml(lines, indent, predicate) {
-  appendLine(lines, indent, `- scope: ${yamlScalar(predicate.scope)}`);
-  appendLine(lines, indent + 1, `field: ${yamlScalar(predicate.field)}`);
-  appendLine(lines, indent + 1, `operator: ${yamlScalar(predicate.operator)}`);
-
-  if (nonEmpty(predicate.key)) {
-    appendLine(lines, indent + 1, `key: ${yamlScalar(predicate.key)}`);
-  }
-  if (nonEmpty(predicate.value)) {
-    appendLine(lines, indent + 1, `value: ${yamlScalar(predicate.value)}`);
-  }
-  if (predicate.values.length > 0) {
-    appendLine(lines, indent + 1, `values: ${yamlInlineList(predicate.values)}`);
-  }
-  if (nonEmpty(predicate.valueFrom)) {
-    appendLine(lines, indent + 1, `valueFrom: ${yamlScalar(predicate.valueFrom)}`);
-  }
-  if (nonEmpty(predicate.valueTo)) {
-    appendLine(lines, indent + 1, `valueTo: ${yamlScalar(predicate.valueTo)}`);
-  }
-  if (predicate.compareTo?.slotId) {
-    appendLine(lines, indent + 1, "compareTo:");
-    appendLine(lines, indent + 2, `scope: ${yamlScalar(predicate.compareTo.scope)}`);
-    appendLine(lines, indent + 2, `slotId: ${yamlScalar(predicate.compareTo.slotId)}`);
-    appendLine(lines, indent + 2, `field: ${yamlScalar(predicate.compareTo.field)}`);
-  }
-}
-
-function appendSlotYaml(lines, indent, slot) {
-  appendLine(lines, indent, `- slotId: ${yamlScalar(slot.slotId)}`);
-  appendLine(lines, indent + 1, `kind: ${yamlScalar(slot.kind)}`);
-  appendLine(lines, indent + 1, `intentionId: ${yamlScalar(slot.intentionId)}`);
-  appendLine(lines, indent + 1, `required: ${yamlScalar(Boolean(slot.required))}`);
-
-  if (slot.candidatePredicates.length > 0) {
-    appendLine(lines, indent + 1, "candidatePredicates:");
-    slot.candidatePredicates.forEach(predicate => appendPredicateYaml(lines, indent + 2, serializePredicate(predicate)));
-  }
-
-  if (nonEmpty(slot.bindToSlot)) {
-    appendLine(lines, indent + 1, `bindToSlot: ${yamlScalar(slot.bindToSlot)}`);
-  }
-
-  if (slot.allowSameActorAs.length > 0) {
-    appendLine(lines, indent + 1, `allowSameActorAs: ${yamlInlineList(slot.allowSameActorAs)}`);
-  }
-
-  if (slot.textParameterBindings.length > 0) {
-    appendLine(lines, indent + 1, "textParameterBindings:");
-    slot.textParameterBindings.forEach(binding => {
-      appendLine(lines, indent + 2, `${binding.parameter}:`);
-      appendLine(lines, indent + 3, `source: ${yamlScalar(binding.source)}`);
-      if (binding.source === TEXT_BINDING_SOURCES.slot && nonEmpty(binding.slotId)) {
-        appendLine(lines, indent + 3, `slotId: ${yamlScalar(binding.slotId)}`);
+function ftlText(draft, keyFor) {
+  const id = scenarioId(draft);
+  const seen = new Set();
+  const blocks = [];
+  for (const slot of draft.slots) {
+    slot.intentions.forEach((item, index) => {
+      const lines = [];
+      for (const field of TEXT_FIELDS) {
+        const key = keyFor(item, field);
+        if (!usesField(item, field) || seen.has(key) || !item.text[field]?.trim()) continue;
+        seen.add(key);
+        const value = item.text[field].replace(/\r\n?/g, "\n");
+        lines.push(value.includes("\n")
+          ? key + " =\n" + value.split("\n").map(line => "    " + line).join("\n")
+          : key + " = " + value);
       }
-      if (binding.source === TEXT_BINDING_SOURCES.literal && nonEmpty(binding.value)) {
-        appendLine(lines, indent + 3, `value: ${yamlScalar(binding.value)}`);
-      } else if (binding.source !== TEXT_BINDING_SOURCES.literal && nonEmpty(binding.field)) {
-        appendLine(lines, indent + 3, `field: ${yamlScalar(binding.field)}`);
-      }
+      if (lines.length) blocks.push([`# ${id} / ${slot.id} / ${index + 1}`, ...lines].join("\n"));
     });
   }
-
-  if (slot.visibilityEnabled) {
-    appendLine(lines, indent + 1, "visibilityOverride:");
-    appendLine(lines, indent + 2, `type: ${yamlScalar(slot.visibilityType)}`);
-    if (slot.visibilityType === VISIBILITY_TYPES.hidden) {
-      appendLine(lines, indent + 2, "reveal:");
-      appendLine(lines, indent + 3, `type: ${yamlScalar(slot.revealType)}`);
-      if (slot.revealType === REVEAL_TYPES.timer) {
-        appendLine(lines, indent + 3, `minutes: ${yamlScalar(Number(slot.revealMinutes) || 1)}`);
-      }
-    }
-  }
-}
-
-function buildScenarioYaml(draft, exportMeta) {
-  const lines = [];
-  appendLine(lines, 0, "- type: scenarioTemplate");
-  appendLine(lines, 1, `id: ${yamlScalar(draft.scenario.id)}`);
-  appendLine(lines, 1, `name: ${yamlScalar(draft.scenario.name)}`);
-  appendLine(lines, 1, `category: ${yamlScalar(draft.scenario.category)}`);
-  appendLine(lines, 1, `enabled: ${yamlScalar(Boolean(draft.scenario.enabled))}`);
-  appendLine(lines, 1, `weight: ${yamlScalar(Number(draft.scenario.weight) || 1)}`);
-
-  const predicates = draft.globalPredicates.map(serializePredicate);
-  if (exportMeta.syntheticCrewPredicateAdded) {
-    predicates.push(buildSyntheticCrewPredicate(exportMeta.derivedCrewCount));
-  }
-
-  if (predicates.length > 0) {
-    appendLine(lines, 1, "globalPredicates:");
-    predicates.forEach(predicate => appendPredicateYaml(lines, 2, predicate));
-  }
-
-  appendLine(lines, 1, "entries:");
-  getAllSlots(draft).forEach(slot => appendSlotYaml(lines, 2, slot));
-  return `${lines.join("\n")}\n`;
-}
-
-function buildIntentionYaml(draft) {
-  const lines = [];
-
-  getAllIntentions(draft).map(normalizeIntentionForExport).forEach((intention, index) => {
-    if (index > 0) {
-      lines.push("");
-    }
-
-    const locKeys = intentionLocKeys(intention.id);
-    appendLine(lines, 0, "- type: intentionTemplate");
-    appendLine(lines, 1, `id: ${yamlScalar(intention.id)}`);
-    appendLine(lines, 1, `kind: ${yamlScalar(intention.kind)}`);
-    appendLine(lines, 1, `nameLoc: ${yamlScalar(locKeys.nameLoc)}`);
-    if (nonEmpty(intention.summary)) {
-      appendLine(lines, 1, `summaryLoc: ${yamlScalar(locKeys.summaryLoc)}`);
-    }
-    appendLine(lines, 1, `descriptionLoc: ${yamlScalar(locKeys.descriptionLoc)}`);
-    if (nonEmpty(intention.oocInfo)) {
-      appendLine(lines, 1, `oocInfoLoc: ${yamlScalar(locKeys.oocInfoLoc)}`);
-    }
-    if (nonEmpty(intention.copyableText)) {
-      appendLine(lines, 1, `copyableTextLoc: ${yamlScalar(locKeys.copyableTextLoc)}`);
-    }
-    appendLine(lines, 1, `defaultVisibility: ${yamlScalar(intention.defaultVisibility)}`);
-    if (nonEmpty(intention.hiddenLabel)) {
-      appendLine(lines, 1, `hiddenLabelLoc: ${yamlScalar(locKeys.hiddenLabelLoc)}`);
-    }
-    if (intention.iconEnabled && nonEmpty(intention.iconSprite) && nonEmpty(intention.iconState)) {
-      appendLine(lines, 1, "icon:");
-      appendLine(lines, 2, `sprite: ${yamlScalar(intention.iconSprite)}`);
-      appendLine(lines, 2, `state: ${yamlScalar(intention.iconState)}`);
-    }
-    if (nonEmpty(intention.color)) {
-      appendLine(lines, 1, `color: ${yamlScalar(intention.color)}`);
-    }
-    if (intention.tags.length > 0) {
-      appendLine(lines, 1, `tags: ${yamlInlineList(intention.tags)}`);
-    }
-    if (nonEmpty(intention.author)) {
-      appendLine(lines, 1, `author: ${yamlScalar(intention.author)}`);
-    }
-    if (nonEmpty(intention.creationDate)) {
-      appendLine(lines, 1, `creationDate: ${yamlScalar(intention.creationDate)}`);
-    }
-  });
-
-  return `${lines.join("\n")}\n`;
-}
-
-function appendFtlEntry(lines, key, value) {
-  const text = `${value ?? ""}`;
-  const parts = text.split(/\r?\n/);
-  if (parts.length === 0) {
-    lines.push(`${key} =`);
-    return;
-  }
-
-  lines.push(`${key} = ${parts[0]}`);
-  for (let index = 1; index < parts.length; index += 1) {
-    lines.push(`    ${parts[index]}`);
-  }
-}
-
-function buildFtl(draft) {
-  const lines = [];
-
-  getAllIntentions(draft).map(normalizeIntentionForExport).forEach((intention, index) => {
-    if (index > 0) {
-      lines.push("");
-    }
-
-    const locKeys = intentionLocKeys(intention.id);
-    appendFtlEntry(lines, locKeys.nameLoc, intention.name);
-    if (nonEmpty(intention.summary)) {
-      appendFtlEntry(lines, locKeys.summaryLoc, intention.summary);
-    }
-    appendFtlEntry(lines, locKeys.descriptionLoc, intention.description);
-    if (nonEmpty(intention.oocInfo)) {
-      appendFtlEntry(lines, locKeys.oocInfoLoc, intention.oocInfo);
-    }
-    if (nonEmpty(intention.copyableText)) {
-      appendFtlEntry(lines, locKeys.copyableTextLoc, intention.copyableText);
-    }
-    if (nonEmpty(intention.hiddenLabel)) {
-      appendFtlEntry(lines, locKeys.hiddenLabelLoc, intention.hiddenLabel);
-    }
-  });
-
-  return `${lines.join("\n")}\n`;
-}
-
-function buildExportMeta(draft) {
-  const validation = validateDraft(draft);
-  const slotBuildOrder = validation.slotBuildOrder.length > 0
-    ? validation.slotBuildOrder
-    : getAllSlots(draft).map(slot => slot.slotId);
-  const derivedCrewCount = computeMinimumRequiredCrew(draft, slotBuildOrder);
-  const authoredCrewPredicate = draft.globalPredicates
-    .map(serializePredicate)
-    .find(predicate => authoredCrewPredicateSatisfies(predicate, derivedCrewCount));
-
-  return {
-    slotBuildOrder,
-    derivedCrewCount,
-    syntheticCrewPredicateAdded: !authoredCrewPredicate,
-    authoredCrewPredicate
-  };
+  return blocks.join("\n\n") + "\n";
 }
 
 export function buildExportArtifacts(draft) {
-  const fileStem = fileSafeName(draft.scenario.id);
-  const meta = buildExportMeta(draft);
-
+  const scenario = scenarioId(draft);
+  // A draft edited outside the form may still have the previous scenario prefix.
+  const stale = allVariants(draft).find(item => item.autoCode && !item.keys.name.startsWith(`intentions-${scenario}-`));
+  if (stale) {
+    draft = structuredClone(draft);
+    syncFtlKeys(draft, stale.keys.name.endsWith(`-${stale.autoCode}-name`) ? "random" : "title");
+  }
+  const id = scenario.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const keyFor = exportKeys(draft);
   return {
-    scenario: {
-      filename: `scenario_templates.${fileStem}.yml`,
-      content: buildScenarioYaml(draft, meta)
-    },
-    intentions: {
-      filename: `intention_templates.${fileStem}.yml`,
-      content: buildIntentionYaml(draft)
-    },
-    ftl: {
-      filename: `intentions.${fileStem}.ftl`,
-      content: buildFtl(draft)
-    },
-    meta
+    scenario: { filename: `intention_scenarios.${id}.yml`, content: scenarioYaml(draft, keyFor) },
+    ftl: { filename: `intentions.${id}.ftl`, content: ftlText(draft, keyFor) }
   };
-}
-
-export function getLocKeysForIntentions(draft) {
-  return getAllIntentions(draft).map(intention => ({
-    intentionId: intention.id,
-    ...intentionLocKeys(intention.id)
-  }));
-}
-
-export function getDerivedExportMeta(draft) {
-  return buildExportMeta(draft);
 }

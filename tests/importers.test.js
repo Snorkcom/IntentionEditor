@@ -1,178 +1,118 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-
-import { createEmptyDraft, createPredicate, createSecondaryIntention, createSecondarySlot, createTextBinding } from "../js/draft.js";
-import { PREDICATE_SCOPES, REVEAL_TYPES, TEXT_BINDING_SOURCES, VISIBILITY_TYPES } from "../js/constants.js";
+import { sample, read, roundTrip } from "./helpers.js";
+import { readScenarios, parseFtl, importScenario, attachFtl } from "../js/importers.js";
 import { buildExportArtifacts } from "../js/exporters.js";
-import { importScenarioPackage } from "../js/importers.js";
 import { validateDraft } from "../js/validation.js";
+import { addIntention, createCondition } from "../js/draft.js";
+import { GLOBAL_FIELDS, MEMBER_FIELDS } from "../js/catalogs.js";
 
-function importFromDraft(draft) {
-  const artifacts = buildExportArtifacts(draft);
-  return importScenarioPackage({
-    scenarioYaml: artifacts.scenario.content,
-    intentionsYaml: artifacts.intentions.content,
-    ftlText: artifacts.ftl.content,
-    locale: "en"
-  });
-}
+const yaml = `- type: intentionScenario
+  id: A
+  category: Friendly
+  members:
+    owner:
+      intentions:
+      - !type:Intention
+        name: shared-name
+        description: shared-description
+      entries:
+      - !type:JobField
+        operator: NotContains
+        key: [Captain, Mime] # inline
+`;
 
-test("importer roundtrips exported owner-only draft", () => {
-  const draft = createEmptyDraft("en");
-  draft.scenario.id = "ScenarioImportRoundtrip";
-  draft.scenario.name = "Import roundtrip";
-  draft.ownerIntention.id = "IntentionImportOwner";
-  draft.ownerSlot.intentionId = draft.ownerIntention.id;
-  draft.ownerIntention.name = "Imported owner";
-  draft.ownerIntention.description = "Imported description.";
-
-  const result = importFromDraft(draft);
-
-  assert.equal(result.errors.length, 0);
-  assert.equal(result.draft.scenario.id, draft.scenario.id);
-  assert.equal(result.draft.ownerIntention.name, draft.ownerIntention.name);
-  assert.equal(validateDraft(result.draft, "en").errors.length, 0);
+test("multiple records, duplicate ids, file locations and picking a single record", () => {
+  const bundle = readScenarios([{name:"a.yml",text: yaml + yaml},{name:"b.yml",text: yaml.replace("id: A","id: B")}]);
+  assert.equal(bundle.entries.length,3);
+  assert.deepEqual(bundle.duplicates,["A"]);
+  assert.equal(bundle.entries[1].line,yaml.split("\n").length);
+  assert.equal(validateDraft(importScenario(bundle,0).draft).canYaml,false);
+  const chosen = importScenario(bundle,2).draft;
+  assert.equal(chosen.fixedId,"B");
+  assert.equal((buildExportArtifacts(chosen).scenario.content.match(/- type: /g)??[]).length,1);
 });
 
-test("importer maps secondary slot predicates, bindings and hidden timer", () => {
-  const draft = createEmptyDraft("en");
-  draft.scenario.id = "ScenarioImportComplex";
-  draft.ownerIntention.id = "IntentionImportComplexOwner";
-  draft.ownerSlot.intentionId = draft.ownerIntention.id;
-
-  const predicate = createPredicate(PREDICATE_SCOPES.round);
-  predicate.field = "crewCount";
-  predicate.operator = ">=";
-  predicate.value = "3";
-  draft.globalPredicates = [predicate];
-
-  const intention = createSecondaryIntention("en");
-  intention.id = "IntentionImportComplexPartner";
-  intention.name = "Partner";
-  intention.description = "Partner description.";
-  intention.defaultVisibility = VISIBILITY_TYPES.hidden;
-  intention.hiddenLabel = "Hidden partner";
-  intention.copyableText = "Meet {$partnerName}.";
-
-  const slot = createSecondarySlot(intention.uid);
-  slot.slotId = "partner";
-  slot.intentionId = intention.id;
-  slot.visibilityEnabled = true;
-  slot.visibilityType = VISIBILITY_TYPES.hidden;
-  slot.revealType = REVEAL_TYPES.timer;
-  slot.revealMinutes = 5;
-
-  const candidatePredicate = createPredicate(PREDICATE_SCOPES.candidate);
-  candidatePredicate.field = "job";
-  candidatePredicate.operator = "equals";
-  candidatePredicate.value = "Captain";
-  slot.candidatePredicates = [candidatePredicate];
-
-  const binding = createTextBinding();
-  binding.parameter = "partnerName";
-  binding.source = TEXT_BINDING_SOURCES.slot;
-  binding.slotId = "partner";
-  binding.field = "characterName";
-  slot.textParameterBindings = [binding];
-
-  draft.secondaryIntentions = [intention];
-  draft.secondarySlots = [slot];
-
-  const result = importFromDraft(draft);
-
-  assert.equal(result.errors.length, 0);
-  assert.equal(result.draft.secondarySlots.length, 1);
-  assert.equal(result.draft.secondarySlots[0].revealType, REVEAL_TYPES.timer);
-  assert.equal(result.draft.secondarySlots[0].revealMinutes, 5);
-  assert.equal(result.draft.secondarySlots[0].candidatePredicates[0].value, "Captain");
-  assert.equal(result.draft.secondarySlots[0].textParameterBindings[0].parameter, "partnerName");
-  assert.equal(result.draft.secondaryIntentions[0].hiddenLabel, "Hidden partner");
+test("YAML without translations can be saved, FTL attached later by exact key", () => {
+  const {draft} = read(yaml);
+  const status = validateDraft(draft);
+  assert.ok(status.canYaml && !status.canFtl);
+  const messages = parseFtl("shared-name = Name\nshared-description = Details\nextra = unused");
+  assert.equal(attachFtl(draft, messages),2);
+  assert.ok(validateDraft(draft).canFtl);
+  assert.doesNotMatch(buildExportArtifacts(draft).ftl.content,/unused/);
+  assert.equal(read(yaml,"shared-name = Hello").draft.title,"Hello");
 });
 
-test("importer rejects missing FTL key", () => {
-  const draft = createEmptyDraft("en");
-  const artifacts = buildExportArtifacts(draft);
-  const result = importScenarioPackage({
-    scenarioYaml: artifacts.scenario.content,
-    intentionsYaml: artifacts.intentions.content,
-    ftlText: "",
-    locale: "en"
-  });
-
-  assert.equal(result.draft, null);
-  assert.ok(result.errors.some(error => error.area === "FTL"));
+test("pending copies load their own texts even if YAML is opened before FTL", () => {
+  const source = sample();
+  const original = source.slots[0].intentions[0];
+  original.text.author = "Author";
+  original.text.infoMaterials = "Letter";
+  const files = buildExportArtifacts(source);
+  const {draft} = read(files.scenario.content);
+  const slot = draft.slots[0];
+  assert.deepEqual(slot.intentions[0].keys,original.keys);
+  const added = addIntention(draft,slot,slot.intentions[0]);
+  attachFtl(draft,parseFtl(files.ftl.content));
+  assert.equal(added.text.author,"Author");
+  assert.equal(added.text.infoMaterials,"Letter");
+  assert.notEqual(added.keys.author,original.keys.author);
 });
 
-test("importer preserves blank lines in multiline FTL values", () => {
-  const draft = createEmptyDraft("en");
-  draft.scenario.id = "ScenarioImportMultiline";
-  draft.ownerIntention.id = "IntentionImportMultilineOwner";
-  draft.ownerSlot.intentionId = draft.ownerIntention.id;
-
-  const artifacts = buildExportArtifacts(draft);
-  const description = [
-    "intentions-intention-import-multiline-owner-description = First paragraph.",
-    "    ",
-    "    Second paragraph.",
-    "    ",
-    "    - one;",
-    "    - two."
-  ].join("\n");
-  const ftlText = artifacts.ftl.content.replace(
-    /intentions-intention-import-multiline-owner-description = .*/,
-    description
-  );
-
-  const result = importScenarioPackage({
-    scenarioYaml: artifacts.scenario.content,
-    intentionsYaml: artifacts.intentions.content,
-    ftlText,
-    locale: "en"
-  });
-
-  assert.equal(result.errors.length, 0);
-  assert.equal(
-    result.draft.ownerIntention.description,
-    "First paragraph.\n\nSecond paragraph.\n\n- one;\n- two."
-  );
+test("rejects legacy format, duplicate keys, aliases, unsupported tags and conflicting translations", () => {
+  assert.throws(()=>read("- type: scenarioTemplate"),/intentionScenario/);
+  assert.throws(()=>read(yaml.replace("id: A","id: A\n  id: A")),/test.yml/);
+  assert.throws(()=>read(yaml.replace("key: [Captain, Mime]","key: *unknown")));
+  assert.throws(()=>read(yaml.replace("JobField","UnknownField")),/UnknownField/);
+  assert.throws(()=>read(yaml.replace("owner:","secondary:")),/owner/);
+  assert.throws(()=>parseFtl("a = one\na = two"),/FTL/);
 });
 
-test("importer rejects unknown intention reference", () => {
-  const draft = createEmptyDraft("en");
-  const artifacts = buildExportArtifacts(draft);
-  const result = importScenarioPackage({
-    scenarioYaml: artifacts.scenario.content.replace(draft.ownerIntention.id, "MissingIntention"),
-    intentionsYaml: artifacts.intentions.content,
-    ftlText: artifacts.ftl.content,
-    locale: "en"
-  });
-
-  assert.equal(result.draft, null);
-  assert.ok(result.errors.some(error => error.message.includes("MissingIntention")));
+test("all field types keep their typed keys and required flags", () => {
+  const draft = sample();
+  const data = {
+    int: 28, duration:"20m", map:[{job:"SecurityOfficer",count:2},{job:"SecurityCadet",count:1}],
+    list:["Human"], id:"Female"
+  };
+  for (const [scope, definitions] of [["globalEntries",GLOBAL_FIELDS],["entries",MEMBER_FIELDS]]) {
+    for (const [field,meta] of Object.entries(definitions)) {
+      const rule = createCondition(scope,field);
+      rule.key = field === "Gamemode" ? "Traitor" : data[meta.type];
+      rule.required = false;
+      (scope === "entries" ? draft.slots[0] : draft)[scope].push(rule);
+    }
+  }
+  const result = roundTrip(draft);
+  assert.deepEqual(result.globalEntries.map(i=>i.key),draft.globalEntries.map(i=>i.key));
+  assert.deepEqual(result.slots[0].entries.map(i=>i.key),draft.slots[0].entries.map(i=>i.key));
+  assert.ok(result.slots[0].entries.every(rule=>!rule.required));
+  assert.equal(validateDraft(result).errors.length,0);
 });
 
-test("importer rejects missing owner slot", () => {
-  const draft = createEmptyDraft("en");
-  const artifacts = buildExportArtifacts(draft);
-  const result = importScenarioPackage({
-    scenarioYaml: artifacts.scenario.content.replace("slotId: owner", "slotId: partner"),
-    intentionsYaml: artifacts.intentions.content,
-    ftlText: artifacts.ftl.content,
-    locale: "en"
-  });
-
-  assert.equal(result.draft, null);
-  assert.ok(result.errors.some(error => error.message.includes("Owner entry")));
+test("imported numeric weights stay unchanged until an edit", () => {
+  const draft = sample();
+  const slot = draft.slots[0];
+  Object.assign(addIntention(draft,slot).text,{name:"Two",description:"Other text"});
+  slot.intentions[0].weight = 7.5;
+  slot.intentions[1].weight = 15;
+  const copy = roundTrip(draft);
+  assert.deepEqual(copy.slots[0].intentions.map(v=>v.weight),[7.5,15]);
+  assert.deepEqual(buildExportArtifacts(copy),buildExportArtifacts(draft));
 });
 
-test("importer rejects invalid YAML shape", () => {
-  const result = importScenarioPackage({
-    scenarioYaml: "- type: scenarioTemplate\n    id: Broken",
-    intentionsYaml: "- type: intentionTemplate\n  id: IntentionBroken",
-    ftlText: "intentions-broken-name = Broken",
-    locale: "en"
-  });
-
-  assert.equal(result.draft, null);
-  assert.ok(result.errors.some(error => error.area === "Scenario YAML"));
+test("preview reports case, secondary primary and alternate preEntries corrections", () => {
+  const {draft,repairs} = read(yaml.replace("NotContains","notContains") + `      preEntries:
+      - !type:SpeciesField
+        operator: NotEquals
+        slot: donor
+    donor:
+      intentions:
+      - !type:Intention
+        name: another-name
+        description: another-description
+`);
+  assert.equal(repairs.length,3);
+  assert.equal(draft.slots[1].preEntries[0].source,"owner");
+  assert.equal(draft.slots[0].entries[0].operator,"NotContains");
 });

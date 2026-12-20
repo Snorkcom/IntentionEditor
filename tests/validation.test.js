@@ -1,124 +1,108 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-
-import { CATEGORY_CATALOG } from "../js/catalogs.js";
-import { createEmptyDraft, createPredicate, createSecondaryIntention, createSecondarySlot, createTextBinding } from "../js/draft.js";
-import { PREDICATE_SCOPES, REVEAL_TYPES, TEXT_BINDING_SOURCES, VISIBILITY_TYPES } from "../js/constants.js";
+import { sample } from "./helpers.js";
 import { validateDraft } from "../js/validation.js";
+import { createCondition, renameSlot, referencesTo } from "../js/draft.js";
+import { buildOrder, cycleFor } from "../js/graph.js";
+import { dictionaryOptions, TOKENS } from "../js/catalogs.js";
+import { STRINGS } from "../js/data/ui-strings.js";
+import { STORAGE_KEY } from "../js/constants.js";
 
-test("base draft passes without validation errors", () => {
-  const draft = createEmptyDraft();
-  const result = validateDraft(draft);
+function link(source, target) {
+  const rule = createCondition("preEntries","AgeField");
+  rule.source = source.id;
+  target.preEntries.push(rule);
+  return rule;
+}
 
-  assert.equal(result.errors.length, 0);
-  assert.deepEqual(result.slotBuildOrder, ["owner"]);
+test("stable topological order covers parallel conditions and separate cycles", () => {
+  const draft = sample(4);
+  const [a,b,c,d] = draft.slots;
+  link(a,c);
+  link(c,b);
+  link(c,b);
+  assert.deepEqual(buildOrder(draft.slots),["owner","participant2","participant1","participant3"]);
+  assert.deepEqual(cycleFor(draft.slots,a.id,b.id),[a.id,c.id,b.id,a.id]);
+  assert.ok(validateDraft(draft).canYaml);
+  link(b,a);
+  link(d,d);
+  const validation = validateDraft(draft);
+  assert.deepEqual(validation.slotBuildOrder,[]);
+  assert.equal(validation.errors.filter(i=>i.code === "cycle").length,5);
+  assert.ok(validation.errors.some(i=>i.message.includes("owner → participant2 → participant1 → owner")));
 });
 
-test("category catalog exposes the requirements categories", () => {
-  assert.deepEqual(
-    CATEGORY_CATALOG.map(item => item.id),
-    ["personal", "social", "professional", "conflict", "criminal", "sabotage", "antag", "events", "admin"]
-  );
+test("direct cycle and missing references block export, optional sources warn", () => {
+  const draft = sample(3);
+  const [a,b,c] = draft.slots;
+  b.required = false;
+  link(b,c);
+  assert.equal(validateDraft(draft).warnings[0].code,"optionalRef");
+  link(c,b);
+  assert.equal(validateDraft(draft).errors[0].code,"cycle");
+  draft.slots = [a,b];
+  assert.equal(validateDraft(draft).errors[0].code,"badSource");
 });
 
-test("bindToSlot and allowSameActorAs cannot be combined", () => {
-  const draft = createEmptyDraft();
-  const secondary = createSecondaryIntention();
-  secondary.id = "IntentionPartner";
-  secondary.name = "Партнёр";
-  secondary.description = "Вторая роль.";
-  draft.secondaryIntentions.push(secondary);
-
-  const slot = createSecondarySlot();
-  slot.slotId = "partner";
-  slot.intentionId = secondary.id;
-  slot.bindToSlot = "owner";
-  slot.allowSameActorAs = ["owner"];
-  draft.secondarySlots.push(slot);
-
-  const result = validateDraft(draft);
-  assert.ok(result.errors.some(item => item.code === "bind-and-allow-same-actor"));
+test("reciprocal text references do not affect selection, renaming is exact", () => {
+  const draft = sample(3);
+  const [a,b,c] = draft.slots;
+  const text = a.intentions[0].text;
+  text.description = Object.keys(TOKENS).map(f=>"{ participant1-"+f+" }").join(" ") + " participant1 { participant2-sex }";
+  b.intentions[0].text.description = "{ owner-name }";
+  link(b,c);
+  assert.ok(validateDraft(draft).canYaml);
+  assert.equal(referencesTo(draft,b).length,2);
+  renameSlot(draft,b,"targetHead");
+  assert.equal(c.preEntries[0].source,"targetHead");
+  assert.equal(text.description.match(/targetHead-/g).length,6);
+  assert.match(text.description,/ participant1 \{ participant2-sex \}/);
+  text.description += " { targetHead-mindId } { missing-job }";
+  assert.equal(validateDraft(draft).errors.filter(i=>i.code==="badToken").length,2);
 });
 
-test("bound slot cannot keep candidate predicates", () => {
-  const draft = createEmptyDraft();
-  const secondary = createSecondaryIntention();
-  secondary.id = "IntentionPartner";
-  secondary.name = "Партнёр";
-  secondary.description = "Вторая роль.";
-  draft.secondaryIntentions.push(secondary);
-
-  const slot = createSecondarySlot();
-  slot.slotId = "partner";
-  slot.intentionId = secondary.id;
-  slot.bindToSlot = "owner";
-  slot.candidatePredicates.push(createPredicate(PREDICATE_SCOPES.candidate));
-  draft.secondarySlots.push(slot);
-
+test("unknown dictionary IDs are preserved and do not block export", () => {
+  const draft = sample();
+  const rule = createCondition("entries","JobField");
+  rule.key = ["Captain","CustomJob"];
+  draft.slots[0].entries.push(rule);
   const result = validateDraft(draft);
-  assert.ok(result.errors.some(item => item.code === "bound-slot-has-predicates"));
+  assert.ok(result.canFtl);
+  assert.equal(result.warnings[0].code,"unknownId");
+  assert.deepEqual(rule.key,["Captain","CustomJob"]);
+  rule.operator = "GreaterThan";
+  assert.equal(validateDraft(draft).errors[0].code,"badOperator");
 });
 
-test("slot build order follows dependencies", () => {
-  const draft = createEmptyDraft();
-
-  const a = createSecondaryIntention();
-  a.id = "IntentionPartner";
-  a.name = "Партнёр";
-  a.description = "Вторая роль.";
-  const b = createSecondaryIntention();
-  b.id = "IntentionWitness";
-  b.name = "Свидетель";
-  b.description = "Третья роль.";
-  draft.secondaryIntentions.push(a, b);
-
-  const partner = createSecondarySlot();
-  partner.slotId = "partner";
-  partner.intentionId = a.id;
-
-  const witness = createSecondarySlot();
-  witness.slotId = "witness";
-  witness.intentionId = b.id;
-  witness.allowSameActorAs = ["partner"];
-
-  draft.secondarySlots.push(partner, witness);
-
+test("invalid inputs block export and identify the correct target control", () => {
+  const draft = sample(2);
+  const slot = draft.slots[1], item = slot.intentions[0];
+  slot.skipChance = 0.1;
+  item.hiddenTime = "0m";
+  item.weight = -1;
+  draft.weight = 0;
   const result = validateDraft(draft);
-  assert.equal(result.errors.length, 0);
-  assert.deepEqual(result.slotBuildOrder, ["owner", "partner", "witness"]);
+  assert.deepEqual(result.errors.map(i=>i.code),["badWeight","badSkip","badChance","badTime"]);
+  assert.equal(result.errors.at(-1).target,item.uid+"-hiddenTime");
+  assert.equal(result.errors.at(-1).slot,slot.uid);
 });
 
-test("visibility timer requires positive minutes", () => {
-  const draft = createEmptyDraft();
-  const secondary = createSecondaryIntention();
-  secondary.id = "IntentionReminder";
-  secondary.name = "Напоминание";
-  secondary.description = "Скрытая роль.";
-  secondary.defaultVisibility = VISIBILITY_TYPES.hidden;
-  secondary.hiddenLabel = "Скрыто";
-  draft.secondaryIntentions.push(secondary);
-
-  const slot = createSecondarySlot();
-  slot.slotId = "reminder";
-  slot.intentionId = secondary.id;
-  slot.visibilityEnabled = true;
-  slot.visibilityType = VISIBILITY_TYPES.hidden;
-  slot.revealType = REVEAL_TYPES.timer;
-  slot.revealMinutes = 0;
-  draft.secondarySlots.push(slot);
-
-  const result = validateDraft(draft);
-  assert.ok(result.errors.some(item => item.code === "invalid-reveal-minutes"));
+test("interface translations use matching placeholders and consistent probability labels", () => {
+  const params = text => (text.match(/\{\w+\}/g) ?? []).sort();
+  for (const [key, ru] of Object.entries(STRINGS.ru)) {
+    assert.deepEqual(params(ru), params(STRINGS.en[key]), key);
+  }
+  for (const messages of Object.values(STRINGS)) {
+    assert.equal(messages.chance, messages.tabChance);
+  }
 });
 
-test("text bindings validate round fields interactively", () => {
-  const draft = createEmptyDraft();
-  const binding = createTextBinding();
-  binding.parameter = "station";
-  binding.source = TEXT_BINDING_SOURCES.round;
-  binding.field = "wrongField";
-  draft.ownerSlot.textParameterBindings.push(binding);
-
-  const result = validateDraft(draft);
-  assert.ok(result.errors.some(item => item.code === "invalid-round-binding"));
+test("localized dictionaries search both languages and sort independently of game weight", () => {
+  assert.equal(dictionaryOptions("jobs","en","Капитан")[0].id,"Captain");
+  assert.equal(dictionaryOptions("jobs","ru","HeadOfPersonnel")[0].labels.ru,"Глава персонала");
+  const weighted = dictionaryOptions("jobs","en");
+  assert.ok(weighted.every((item,i)=>!i || item.displayWeight<=weighted[i-1].displayWeight));
+  assert.notDeepEqual(weighted,dictionaryOptions("jobs","en","",false));
+  assert.ok(Object.values(STRINGS).every(lang=>Object.values(lang).every(Boolean)));
+  assert.equal(STORAGE_KEY,"intention-editor.draft.v3");
 });

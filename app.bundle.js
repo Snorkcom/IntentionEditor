@@ -399,22 +399,22 @@
     Friendly: {
       title: { ru: "Дружелюбные", en: "Friendly" },
       description: {
-        ru: "Сценарии, в которых персонажи помогают друг другу, сотрудничают или укрепляют отношения.",
-        en: "Scenarios where characters help each other, work together or strengthen relationships."
+        ru: "Намерения, направленные на помощь другим персонажам и положительное взаимодействие с ними.",
+        en: "Intentions focused on helping other characters and interacting with them in positive ways."
       }
     },
     Neutral: {
       title: { ru: "Нейтральные", en: "Neutral" },
       description: {
-        ru: "Сценарии о личных интересах, необычных занятиях и повседневных ситуациях.",
-        en: "Scenarios about personal interests, unusual activities and everyday situations."
+        ru: "Намерения без выраженной направленности на помощь или противостояние другим персонажам.",
+        en: "Intentions with no clear focus on helping or opposing other characters."
       }
     },
     Aggressive: {
       title: { ru: "Агрессивные", en: "Aggressive" },
       description: {
-        ru: "Сценарии, в которых персонажи соперничают, конфликтуют или создают напряжённые ситуации.",
-        en: "Scenarios where characters compete, clash or create tension."
+        ru: "Намерения, связанные с соперничеством, конфликтами, нарушением закона или работой на враждебные организации.",
+        en: "Intentions involving rivalry, conflict, breaking the law or working for hostile organizations."
       }
     }
   };

@@ -1,6 +1,7 @@
 // Keep both translations next to the control they describe.
 const messages = {
   settings: ["Настройки", "Settings"], done: ["Готово", "Done"],
+  feedback: ["Обратная связь", "Feedback"],
   uiLanguage: ["Язык интерфейса", "Interface language"], theme: ["Тема оформления", "Theme"],
   editTitle: ["Изменить", "Edit"],
   editScenarioConfirm: ["Разрешить изменение названия сценария? Редактор пересчитает ID и созданные им ключи по названию. Импортированные ключи сохранятся. Обновите ссылки в других файлах.",

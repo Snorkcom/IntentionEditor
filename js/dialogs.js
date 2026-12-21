@@ -34,6 +34,7 @@ export function openSettings(state, update) {
     body.innerHTML = `${toggle(tr("uiLanguage"), "locale", [["ru", "RU"], ["en", "EN"]])}
       ${toggle(tr("theme"), "theme", [["light", tr("light")], ["dark", tr("dark")]])}
       <div class="dialog-actions">
+        <a class="feedback-link" href="https://forms.gle/FoXi8G1BtEwHvau38" target="_blank" rel="noopener noreferrer">${tr("feedback")} <span aria-hidden="true">↗</span></a>
         ${button("done", tr("done"), "", "button-prominent")}
       </div>`;
   }

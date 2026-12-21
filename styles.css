@@ -75,7 +75,7 @@ select {
   font: inherit;
 }
 
-button {
+button, .feedback-link {
   border: 1px solid var(--line);
   background: var(--panel-3);
   color: var(--text);
@@ -85,7 +85,7 @@ button {
   white-space: nowrap;
 }
 
-button:hover:not(:disabled) {
+button:hover:not(:disabled), .feedback-link:hover {
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -239,6 +239,7 @@ code {
   .translate-tools .help-icon:is(:hover, :focus)::after { left: auto; right: 0; }
 }
 .settings-body .dialog-actions { margin-top: 4px; flex-wrap: wrap; }
+.feedback-link { margin-right: auto; text-decoration: none; }
 
 .locale-switch {
   padding: 3px;

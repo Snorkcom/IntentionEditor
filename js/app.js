@@ -1,28 +1,30 @@
 import { APP_TITLE, DEFAULT_OOC } from "./constants.js";
 import {
   createEmptyDraft, addSlot, addIntention, createCondition, detachKey,
-  freezeExport, syncFtlKeys, regenerateFtlKeys, newScenarioId, referencesTo, renameSlot, setText
+  allVariants, applyTranslations, scenarioId, syncFtlKeys, unlockTitle, newScenarioId, referencesTo, renameSlot, setText
 } from "./draft.js";
 import { percentages, removeVariant, setPercentage, validRatio } from "./probabilities.js";
 import { getField } from "./catalogs.js";
 import { chanceInput, conditionInput, inputs, skipValue } from "./input-rules.js";
 import { guardInputs, updateFieldFeedback } from "./field-input.js";
-import { loadDraft, loadLocale, loadTheme, loadKeyMode, saveDraft, saveLocale, saveTheme, saveKeyMode } from "./storage.js";
+import { loadDraft, loadLocale, loadTheme, saveDraft, saveLocale, saveTheme } from "./storage.js";
 import { t } from "./i18n.js";
 import { controlId, validateDraft, validSlotId } from "./validation.js";
 import { buildExportArtifacts } from "./exporters.js";
 import { editorView, checksView, exportView, tabLabel, percent, errorHint } from "./view.js";
-import { confirmChange, openImport, openSettings, pickToken, pickValue } from "./dialogs.js";
+import { COOLDOWN, translateTitles } from "./translator.js";
+import { translationDialog, confirmChange, openImport, openSettings, pickToken, pickValue } from "./dialogs.js";
 
 export function mountApp(root) {
   const saved = loadDraft();
   const state = {
     draft: saved ?? createEmptyDraft(), locale: loadLocale(), theme: loadTheme(),
-    keyMode: loadKeyMode(), sort: "priority", collapsed: new Set(), roundOpen: true
+    sort: "priority", collapsed: new Set(), roundOpen: true
   };
   const undo = [], redo = [];
   const reviewed = new Set();
   let editing = null;
+  let nextTranslation = 0;
   let previousEdit, timer, artifacts;
   const tr = (key, p) => t(state.locale, key, p);
   const toast = document.createElement("div");
@@ -108,7 +110,7 @@ export function mountApp(root) {
   }
 
   function reviewDraft() {
-    syncFtlKeys(state.draft, state.keyMode);
+    syncFtlKeys(state.draft);
     state.validation = validateDraft(state.draft, state.locale);
     return state.validation;
   }
@@ -123,6 +125,11 @@ export function mountApp(root) {
     artifacts = buildExportArtifacts(draft);
     query(".validation-section").innerHTML = checksView(result, locale);
     query(".export-section").innerHTML = exportView(artifacts, result, locale);
+    updateTranslateButton();
+    const previews = new Map(allVariants(draft).map(item => [item.uid, item.keys.name]));
+    previews.set("scenario", scenarioId(draft));
+    for (const code of root.querySelectorAll("[data-preview-id]"))
+      code.textContent = previews.get(code.dataset.previewId);
     action("undo").disabled = !undo.length;
     action("redo").disabled = !redo.length;
     for (const slot of draft.slots) {
@@ -189,7 +196,6 @@ export function mountApp(root) {
     if (!(kind === "scenario" ? state.validation.canYaml : state.validation.canFtl)) return;
     const { content, filename } = artifacts[kind];
     if (content === null) return;
-    const draft = state.draft;
     if (copy) {
       try {
         await navigator.clipboard.writeText(content);
@@ -206,8 +212,6 @@ export function mountApp(root) {
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
-    freezeExport(draft, [...undo, ...redo]);
-    saveDraft(state.draft);
     notify(tr(copy ? "copied" : "downloaded"));
   }
 
@@ -217,7 +221,7 @@ export function mountApp(root) {
 
   function editText(item, field, value, caret) {
     const id = controlId(item, field);
-    change(() => setText(state.draft, item, field, value, state.keyMode), "", id);
+    change(() => setText(state.draft, item, field, value), "", id);
     if (caret !== undefined) byId(id)?.setSelectionRange(caret, caret);
   }
 
@@ -226,6 +230,31 @@ export function mountApp(root) {
     previousEdit = null;
     render();
     byId("tab-" + uid).focus({ preventScroll: true });
+  }
+
+  function updateTranslateButton() {
+    const button = action("translate");
+    if (button) button.disabled = Date.now() < nextTranslation;
+  }
+
+  async function translate() {
+    if (state.locale !== "ru" || Date.now() < nextTranslation) return;
+    nextTranslation = Date.now() + COOLDOWN;
+    updateTranslateButton();
+    setTimeout(updateTranslateButton, COOLDOWN);
+    const controller = new AbortController();
+    const dialog = translationDialog(state.locale, controller);
+    const draft = state.draft;
+    let translations;
+    try {
+      translations = await translateTitles(draft, controller.signal, dialog.progress);
+    } catch (error) {
+      if (dialog.open) dialog.fail(error.message === "quota");
+      return;
+    }
+    if (!dialog.open || draft !== state.draft) return;
+    dialog.close();
+    change(() => applyTranslations(draft, translations), tr("translated"));
   }
 
   function handleClick(event) {
@@ -238,16 +267,19 @@ export function mountApp(root) {
     switch (command) {
       case "undo": return travel(undo, redo);
       case "redo": return travel(redo, undo);
+      case "edit-title":
+        return confirmChange(state.locale, tr(item ? "editNameConfirm" : "editScenarioConfirm"), "editTitle",
+          () => change(() => unlockTitle(draft, item), "", item ? controlId(item, "name") : "scenario-title"));
+      case "translate":
+        if (state.locale !== "ru" || Date.now() < nextTranslation) return;
+        if (!draft.title.trim() || allVariants(draft).some(i => !i.text.name?.trim())) return notify(tr("translateMissing"));
+        return confirmChange(state.locale, tr("translateConfirm"), "translate", translate);
       case "settings": {
         const box = openSettings(state, (key, selected) => {
           state[key] = selected;
-          const save = { locale: saveLocale, theme: saveTheme, keyMode: saveKeyMode };
+          const save = { locale: saveLocale, theme: saveTheme };
           save[key](selected);
           render();
-        }, () => {
-          const candidate = structuredClone(state.draft);
-          if (!regenerateFtlKeys(candidate, state.keyMode)) return notify(tr("keysUnchanged"));
-          change(() => state.draft = candidate, tr("keysRegenerated"));
         });
         box.addEventListener("close", () => action("settings").focus({ preventScroll: true }), { once: true });
         return;
@@ -339,7 +371,7 @@ export function mountApp(root) {
         return;
       }
       case "detach":
-        return change(() => detachKey(draft, item, field, state.keyMode));
+        return change(() => detachKey(draft, item, field));
     }
   }
 
@@ -354,14 +386,14 @@ export function mountApp(root) {
   function handleInput(event) {
     const el = event.target;
     const { bind, text } = el.dataset;
-    if (!bind || el.tagName === "SELECT" || el.type === "checkbox" || !acceptInput(event)) return;
+    if (!bind || el.readOnly || el.tagName === "SELECT" || el.type === "checkbox" || !acceptInput(event)) return;
     editing = el;
     const { slot, item, rule, index } = context(el);
     const draft = state.draft;
     remember(el.id);
     switch (bind) {
       case "text":
-        setText(draft, item, text, el.value, state.keyMode);
+        setText(draft, item, text, el.value);
         syncTexts();
         break;
       case "title": draft.title = el.value; break;

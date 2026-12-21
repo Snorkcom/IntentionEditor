@@ -1,4 +1,4 @@
-import { KEY_MODE_STORAGE_KEY, LOCALE_STORAGE_KEY, STORAGE_KEY, THEME_STORAGE_KEY } from "./constants.js";
+import { LOCALE_STORAGE_KEY, STORAGE_KEY, THEME_STORAGE_KEY } from "./constants.js";
 import { DEFAULT_LOCALE, normalizeLocale } from "./i18n.js";
 import { normalizeDraft } from "./draft.js";
 
@@ -66,21 +66,5 @@ export function saveTheme(theme) {
     window.localStorage.setItem(THEME_STORAGE_KEY, theme === "dark" ? "dark" : "light");
   } catch (error) {
     console.warn("Failed to save IntentionEditor theme:", error);
-  }
-}
-
-export function loadKeyMode() {
-  try {
-    return window.localStorage.getItem(KEY_MODE_STORAGE_KEY) === "random" ? "random" : "title";
-  } catch {
-    return "title";
-  }
-}
-
-export function saveKeyMode(mode) {
-  try {
-    window.localStorage.setItem(KEY_MODE_STORAGE_KEY, mode);
-  } catch (error) {
-    console.warn("Failed to save IntentionEditor key mode:", error);
   }
 }

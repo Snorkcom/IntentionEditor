@@ -4,7 +4,6 @@ import { dictionaryOptions, TOKENS } from "./catalogs.js";
 import { readScenarios, parseFtl, importScenario, attachFtl } from "./importers.js";
 import { validateDraft } from "./validation.js";
 import { t } from "./i18n.js";
-import { allVariants, scenarioId, titleStem } from "./draft.js";
 
 function modal(locale, title, body, wide = false) {
   const box = document.createElement("dialog");
@@ -18,7 +17,7 @@ function modal(locale, title, body, wide = false) {
   return box;
 }
 
-export function openSettings(state, update, regenerate) {
+export function openSettings(state, update) {
   const tr = key => t(state.locale, key);
   const box = modal(state.locale, tr("settings"), '<div class="settings-body"></div>');
   const body = box.querySelector(".settings-body");
@@ -28,28 +27,13 @@ export function openSettings(state, update, regenerate) {
         button(action, name, `data-value="${id}" aria-pressed="${id === state[action]}"`,
           id === state[action] ? "is-active" : "")).join("")}</div></div>`;
   }
-  function mode(value, code) {
-    return `<label class="key-choice">
-      <input type="radio" name="keyMode" value="${value}" ${state.keyMode === value ? "checked" : ""}>
-      <span><strong>${tr(value + "Keys")}</strong><small>${tr(value + "KeysHint")}</small>
-        <code>intentions-${esc(scenarioId(state.draft))}-<strong>${code}</strong>-name = ${tr("keyExample")}</code></span>
-    </label>`;
-  }
   function draw() {
     box.setAttribute("aria-label", tr("settings"));
     box.querySelector("h2").textContent = tr("settings");
     box.querySelector(".dismiss").setAttribute("aria-label", tr("close"));
     body.innerHTML = `${toggle(tr("uiLanguage"), "locale", [["ru", "RU"], ["en", "EN"]])}
       ${toggle(tr("theme"), "theme", [["light", tr("light")], ["dark", tr("dark")]])}
-      <fieldset class="key-options">
-        <legend>${tr("keyMode")}</legend>
-        <small>${tr("keyStructure")}</small>
-        ${mode("title", titleStem(tr("keyExample")))}
-        ${mode("random", "7m4k2p6tx3qw")}
-        <small>${tr("keyModeHint")}</small>
-      </fieldset>
       <div class="dialog-actions">
-        ${button("regenerate-keys", tr("regenerateKeys"))}
         ${button("done", tr("done"), "", "button-prominent")}
       </div>`;
   }
@@ -58,24 +42,31 @@ export function openSettings(state, update, regenerate) {
     if (!control) return;
     const { action, value } = control.dataset;
     if (action === "done") return box.close();
-    if (action === "regenerate-keys") {
-      const mode = tr(state.keyMode + "Keys");
-      let message = t(state.locale, "regenerateConfirm", { mode });
-      if (state.keyMode === "title" && allVariants(state.draft).some(item => item.text.name === null))
-        message += " " + tr("missingNamesHint");
-      return confirmChange(state.locale, message, "regenerate", () => {
-        box.close();
-        regenerate();
-      });
-    }
     if (state[action] === value) return;
     update(action, value);
     draw();
     body.querySelector(`[data-action="${action}"][aria-pressed="true"]`).focus({ preventScroll: true });
   };
-  body.onchange = event => update("keyMode", event.target.value);
   draw();
   return box;
+}
+
+export function translationDialog(locale, controller) {
+  const box = modal(locale, t(locale, "translate"), `<p role="status"></p>
+    <div class="dialog-actions">${button("cancel", t(locale, "cancel"))}</div>`);
+  const close = box.querySelector('[data-action="cancel"]');
+  close.onclick = () => box.close();
+  box.addEventListener("close", () => controller.abort(), { once: true });
+  const status = box.querySelector("p");
+  return {
+    progress(n, total) { status.textContent = t(locale, "translating", { n, total }); },
+    fail(quota) {
+      status.textContent = t(locale, quota ? "translateQuota" : "translateFailed") + " " + t(locale, "translateManual");
+      close.textContent = t(locale, "close");
+    },
+    get open() { return box.open; },
+    close() { box.close(); }
+  };
 }
 
 export function confirmChange(locale, message, action, callback, affected = []) {

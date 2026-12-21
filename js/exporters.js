@@ -10,8 +10,16 @@ function exportKeys(draft) {
   const used = new Set(draft.reserved);
   const items = allVariants(draft);
   const shared = new Map();
+  const imported = new Map();
   for (const item of items) {
-    if (standardOocLocale(item.text.infoOOC)) used.delete(item.keys.infoOOC);
+    const locale = standardOocLocale(item.text.infoOOC);
+    if (!locale) continue;
+    const key = item.keys.infoOOC;
+    // Loading a standard text must not silently rename an existing YAML reference.
+    if (item.locked && !item.translatedName && item.originalKeys?.includes(key)) {
+      imported.set(item, key);
+      if (!shared.has(locale)) shared.set(locale, key);
+    } else used.delete(key);
   }
   for (const item of items) {
     for (const field of TEXT_FIELDS) {
@@ -21,13 +29,13 @@ function exportKeys(draft) {
   for (const item of items) {
     const locale = standardOocLocale(item.text.infoOOC);
     if (!locale || shared.has(locale)) continue;
-    const base = `intentions-${scenarioId(draft)}-ooc-info-${locale}`;
+    const base = `intentions-${scenarioId(draft).slice(0, 100)}-ooc-info-${locale}`;
     let key = base;
     for (let n = 2; used.has(key); n++) key = base + "-" + n;
     shared.set(locale, key);
   }
   return (item, field) => field === "infoOOC"
-    ? shared.get(standardOocLocale(item.text[field])) ?? item.keys[field]
+    ? imported.get(item) ?? shared.get(standardOocLocale(item.text[field])) ?? item.keys[field]
     : item.keys[field];
 }
 
@@ -135,12 +143,9 @@ function ftlText(draft, keyFor) {
 
 export function buildExportArtifacts(draft) {
   const scenario = scenarioId(draft);
-  // A draft edited outside the form may still have the previous scenario prefix.
-  const stale = allVariants(draft).find(item => item.autoCode && !item.keys.name.startsWith(`intentions-${scenario}-`));
-  if (stale) {
-    draft = structuredClone(draft);
-    syncFtlKeys(draft, stale.keys.name.endsWith(`-${stale.autoCode}-name`) ? "random" : "title");
-  }
+  // A standalone export may be requested before the form has refreshed.
+  draft = structuredClone(draft);
+  syncFtlKeys(draft);
   const id = scenario.replace(/[^a-zA-Z0-9_-]/g, "_");
   const keyFor = exportKeys(draft);
   return {

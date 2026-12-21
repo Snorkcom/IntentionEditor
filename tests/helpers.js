@@ -9,7 +9,7 @@ export function sample(members = 1) {
   for (const slot of draft.slots) {
     Object.assign(slot.intentions[0].text, { name: slot.id, description: "Текст для " + slot.id });
   }
-  syncFtlKeys(draft, "random");
+  syncFtlKeys(draft);
   return draft;
 }
 

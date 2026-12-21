@@ -1,6 +1,6 @@
 import { isMap, isSeq, isScalar, LineCounter, parseDocument } from "yaml";
 import { DEFAULT_WEIGHT, TEXT_FIELDS } from "./constants.js";
-import { blankSlot, createEmptyDraft, createIntention, allVariants, randomCode, restoreMissingKeys } from "./draft.js";
+import { blankSlot, createEmptyDraft, createIntention, allVariants, newUid, restoreMissingKeys } from "./draft.js";
 import { getField, OPERATORS } from "./catalogs.js";
 import { t } from "./i18n.js";
 import { validWeight } from "./probabilities.js";
@@ -40,11 +40,11 @@ export function attachFtl(draft, messages, replace = false) {
   let count = 0;
   for (const item of allVariants(draft)) {
     for (const field of TEXT_FIELDS) {
-      // A regenerated key may also occur elsewhere in the original FTL.
+      // A renamed key may also occur elsewhere in the original FTL.
       const source = item.pending?.[field];
       const key = messages.has(source) ? source : item.keys[field];
       if (messages.has(key) && (replace || item.text[field] === null)) {
-        if (key === item.keys[field]) item.autoCode = null;
+        if (key === item.keys[field]) item.locked = true;
         item.text[field] = messages.get(key);
         if (item.pending) delete item.pending[field];
         count++;
@@ -153,7 +153,7 @@ export function importScenario(bundle, index, messages = new Map(), locale = "ru
       repairs.push(problem(node, operator + " → " + corrected));
       operator = corrected;
     }
-    const rule = { uid: randomCode(), field, operator, required: node.required ?? true, source: "", key: "" };
+    const rule = { uid: newUid(), field, operator, required: node.required ?? true, source: "", key: "" };
     if (scope === "preEntries") {
       if (node.key !== undefined) {
         check(!hasNonFinite(node.key), node, "key");

@@ -3,7 +3,6 @@ export const APP_VERSION = "2.0.0";
 export const STORAGE_KEY = "intention-editor.draft.v3";
 export const LOCALE_STORAGE_KEY = "intention-editor.locale.v1";
 export const THEME_STORAGE_KEY = "intention-editor.theme.v1";
-export const KEY_MODE_STORAGE_KEY = "intention-editor.ftl-key-mode.v1";
 
 export const SUFFIXES = {
   name: "name", description: "description", author: "author",

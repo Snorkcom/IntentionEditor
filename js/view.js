@@ -107,8 +107,8 @@ export function editorView(state) {
       <div class="section-header"><h2>${tr("scenario")}</h2></div>
       <div class="scenario-fields">
         ${field("scenario-title", tr("title"), input("scenario-title", "title", draft.title,
-          `placeholder="${tr("titleExample")}" aria-describedby="scenario-title-note"`) +
-          `<small id="scenario-title-note">${tr("titleNote")}</small>`, tr("titleHint"))}
+          `placeholder="${tr("titleExample")}" aria-describedby="scenario-title-note" ${draft.fixedId ? "readonly" : ""}`) +
+          titlePreview(), tr("titleHint"), draft.fixedId ? button("edit-title", tr("editTitle"), "", "compact") : "")}
         ${field("scenario-category", tr("category"), picker)}
         ${restricted("scenario-weight", "weight", "weight", draft.weight)}
       </div>
@@ -201,22 +201,32 @@ export function editorView(state) {
     </div>`;
   }
 
+  function titlePreview(item) {
+    const translated = item ? item.translatedName : draft.fixedId && allVariants(draft).every(i => i.translatedName);
+    const hint = locale === "ru" && !translated ? tr("translateNote") : "";
+    return `<small class="title-preview" id="${item ? controlId(item, "name") : "scenario-title"}-note">
+      ${item ? "FTL" : "ID"} · <code data-preview-id="${item?.uid ?? "scenario"}"></code>
+      ${item ? "" : tr("titleNote")} ${hint}</small>`;
+  }
+
   function textControl(item, key) {
     const id = controlId(item, key);
     const value = item.text[key];
-    const attrs = `data-text="${key}" placeholder="${esc(tr(value === null ? "missing" : key + "Example"))}"`;
+    const locked = key === "name" && item.locked;
+    const attrs = `${locked ? "readonly" : ""} ${key === "name" ? `aria-describedby="${id}-note"` : ""} data-text="${key}" placeholder="${esc(tr(value === null ? "missing" : key + "Example"))}"`;
     const single = ["name", "author"].includes(key) && !value?.includes("\n");
     const control = single ? input(id, "text", value, attrs) :
       `<textarea id="${id}" data-bind="text" ${attrs} rows="${key === "description" ? 4 : 2}">${esc(value)}</textarea>`;
     const count = key === "infoOOC" && standardOocLocale(value) ? 1 : uses.get(item.keys[key]);
     const actions = `<div class="text-tools">
-      ${count > 1 ? button("detach", tr("shared", { n: count }), `data-field="${key}" title="${tr("detach")}"`, "compact") : ""}
+      ${locked ? button("edit-title", tr("editTitle"), "", "compact") : ""}
+      ${!locked && count > 1 ? button("detach", tr("shared", { n: count }), `data-field="${key}" title="${tr("detach")}"`, "compact") : ""}
       ${key === "infoOOC" ? button("default", tr("standard"), "", "compact") : ""}
       ${key === "description" || key === "infoMaterials"
         ? button("token", "{ … }", `data-field="${key}" title="${tr("insert")}" aria-label="${tr("insert")}"`, "compact token")
         : ""}
     </div>`;
-    return field(id, tr(key) + (["name", "description"].includes(key) ? " *" : ""), control, "", actions);
+    return field(id, tr(key) + (["name", "description"].includes(key) ? " *" : ""), control + (key === "name" ? titlePreview(item) : ""), "", actions);
   }
 
   function tabs(slot) {
@@ -308,7 +318,17 @@ export function checksView(validation, locale) {
 
 export function exportView(artifacts, validation, locale) {
   const tr = key => t(locale, key);
-  return `<div class="section-header"><h2>${tr("export")}</h2><small>${tr("onlyOne")}</small></div>
+  return `<div class="section-header"><h2>${tr("export")}</h2>${locale === "ru" ? `<div class="translate-tools">
+      <button type="button" class="button-prominent" data-action="translate" aria-describedby="translate-hint">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 5h12M8 2v3m4 0c-1 5-4 9-9 12M5 8c1 3 3 5.5 6 7.5M12 22l5-12 5 12m-8.5-4h7"/>
+        </svg>${esc(tr("translate"))}
+      </button>
+      <span class="help-icon" tabindex="0" role="img" aria-label="${esc(tr("translateHint"))}"
+        data-tooltip="${esc(tr("translateHint"))}">i</span>
+      <span id="translate-hint" hidden>${esc(tr("translateHint"))}</span>
+    </div>` : `<small>${tr("onlyOne")}</small>`}</div>
     <div class="preview-grid">${Object.entries(artifacts).map(([key, artifact]) => {
       const attrs = `data-kind="${key}" ${artifact.content !== null && (key === "ftl" ? validation.canFtl : validation.canYaml) ? "" : "disabled"}`;
       return `<div class="field"><strong>${key === "scenario" ? "YAML" : "FTL"}</strong>

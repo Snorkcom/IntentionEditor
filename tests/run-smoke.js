@@ -5,7 +5,7 @@ import { addIntention, createCondition } from "../js/draft.js";
 import { importScenario, readScenarios } from "../js/importers.js";
 import { buildExportArtifacts } from "../js/exporters.js";
 import { validateDraft } from "../js/validation.js";
-import { editorView, errorHint } from "../js/view.js";
+import { editorView, errorHint, exportView } from "../js/view.js";
 
 const draft = sample(2);
 const [owner, other] = draft.slots;
@@ -16,6 +16,10 @@ assert.ok(validation.canFtl);
 assert.deepEqual(buildExportArtifacts(roundTrip(draft)),buildExportArtifacts(draft));
 for (const locale of ["ru","en"]) {
   const html = editorView({draft,locale,theme:"light",validation,collapsed:new Set()});
+  const output = exportView(buildExportArtifacts(draft), validation, locale);
+  assert.equal((output.match(/data-action="translate"/g) ?? []).length, locale === "ru" ? 1 : 0);
+  assert.doesNotMatch(html, /data-action="translate"/);
+  assert.match(html, /data-preview-id="scenario"/);
   assert.match(html, /data-action="settings" aria-haspopup="dialog"/);
   assert.ok(html.includes(locale === "ru" ? "Настройки" : "Settings"));
   assert.doesNotMatch(html, /data-action="(?:theme|locale)"/);

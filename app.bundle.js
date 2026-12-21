@@ -6,7 +6,6 @@
   var STORAGE_KEY = "intention-editor.draft.v3";
   var LOCALE_STORAGE_KEY = "intention-editor.locale.v1";
   var THEME_STORAGE_KEY = "intention-editor.theme.v1";
-  var KEY_MODE_STORAGE_KEY = "intention-editor.ftl-key-mode.v1";
   var SUFFIXES = {
     name: "name",
     description: "description",
@@ -706,27 +705,31 @@
   // js/draft.js
   var russian = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя";
   var latin = ["a", "b", "v", "g", "d", "e", "yo", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f", "kh", "ts", "ch", "sh", "shch", "", "y", "", "e", "yu", "ya"];
-  var base32 = "abcdefghijklmnopqrstuvwxyz234567";
-  function randomCode(size = 12) {
-    return Array.from(crypto.getRandomValues(new Uint8Array(size)), (n) => base32[n & 31]).join("");
+  function newUid() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(10)), (byte) => byte.toString(16).padStart(2, "0")).join("");
   }
+  var MAX_STEM = 100;
   function latinWords(title) {
-    const clean = title.replace(/([a-zа-яё])([A-ZА-ЯЁ])/g, "$1 $2").toLowerCase().replace(/[а-яё]/g, (c) => latin[russian.indexOf(c)]);
+    const clean = title.replace(/['’]/g, "").replace(/([a-zа-яё])([A-ZА-ЯЁ])/g, "$1 $2").toLowerCase().replace(/[а-яё]/g, (c) => latin[russian.indexOf(c)]);
     return clean.split(/[^a-z0-9]+/).filter(Boolean);
   }
   function scenarioPrefix(title) {
     const prefix = latinWords(title).map((s) => s[0].toUpperCase() + s.slice(1)).join("");
-    return (/^[A-Z]/.test(prefix) ? prefix : "Scenario" + prefix).slice(0, 24);
+    return (/^[A-Z]/.test(prefix) ? prefix : "Scenario" + prefix).slice(0, MAX_STEM);
+  }
+  function availableId(draft, title) {
+    const base = scenarioPrefix(title);
+    let id = base;
+    for (let n = 2; draft.otherIds.includes(id); n++) {
+      id = base.slice(0, MAX_STEM - String(n).length) + n;
+    }
+    return id;
   }
   function scenarioId(draft) {
-    return draft.fixedId || scenarioPrefix(draft.title) + draft.suffix;
-  }
-  function freezeId(draft) {
-    draft.fixedId = scenarioId(draft);
+    return draft.fixedId || availableId(draft, draft.title);
   }
   function newScenarioId(draft) {
-    draft.suffix = randomCode(8).toUpperCase();
-    draft.fixedId = "";
+    draft.fixedId = availableId(draft, draft.title);
   }
   function allVariants(draft) {
     return draft.slots.flatMap((slot) => slot.intentions);
@@ -740,133 +743,91 @@
   function stemFromName(keys) {
     return /^intentions-([\w-]+)-name$/.exec(keys.name)?.[1];
   }
-  function allocateKeys(used, id, generate) {
-    let keys;
-    do {
-      keys = keysForStem(`${id}-${generate()}`);
-    } while (Object.values(keys).some((k) => used.has(k)));
-    return keys;
-  }
-  function createKeys(draft, generate = randomCode) {
-    const used = /* @__PURE__ */ new Set([...draft.reserved, ...allVariants(draft).flatMap((i) => Object.values(i.keys))]);
-    return allocateKeys(used, scenarioId(draft), generate);
-  }
   function titleStem(name) {
     return latinWords(name ?? "").join("-") || "variant";
   }
-  function titleGenerator(name) {
-    const base = titleStem(name);
-    let n = 0;
-    return () => ++n === 1 ? base : base + "-" + n;
+  function allocateKeys(used, id, name) {
+    const prefix = id.slice(0, MAX_STEM);
+    const title = titleStem(name);
+    for (let n = 1; ; n++) {
+      const suffix = n === 1 ? "" : "-" + n;
+      const part = title.slice(0, MAX_STEM - suffix.length).replace(/-+$/, "");
+      const keys = keysForStem(`${prefix}-${part}${suffix}`);
+      if (!Object.values(keys).some((key) => used.has(key))) return keys;
+    }
   }
-  function detachKey(draft, item, field2, mode) {
-    const generate = mode === "title" ? titleGenerator(item.text.name) : randomCode;
-    item.keys[field2] = createKeys(draft, generate)[field2];
+  function occupied(draft) {
+    return /* @__PURE__ */ new Set([...draft.reserved, ...allVariants(draft).flatMap((i) => Object.values(i.keys))]);
   }
-  function syncFtlKeys(draft, mode) {
+  function detachKey(draft, item, field2) {
+    const used = occupied(draft);
+    item.keys[field2] = allocateKeys(used, scenarioId(draft), item.translatedName ?? item.text.name)[field2];
+  }
+  function syncFtlKeys(draft) {
     const items = allVariants(draft);
     const id = scenarioId(draft);
     const used = new Set(draft.reserved);
-    for (const item of items) {
-      if (!item.autoCode) Object.values(item.keys).forEach((key) => used.add(key));
+    const changed = new Set(items.filter((item) => !item.locked || item.translatedName && item.generatedFor !== id));
+    for (const item of changed) {
+      for (const key of item.originalKeys ?? []) used.delete(key);
     }
     for (const item of items) {
-      if (!item.autoCode) continue;
-      if (mode === "title") {
-        item.keys = allocateKeys(used, id, titleGenerator(item.text.name));
-      } else {
-        item.keys = keysForStem(`${id}-${item.autoCode}`);
-        if (Object.values(item.keys).some((key) => used.has(key))) {
-          item.keys = allocateKeys(used, id, randomCode);
-          item.autoCode = generatedCode(item.keys);
-        }
-      }
-      Object.values(item.keys).forEach((key) => used.add(key));
+      if (!changed.has(item)) Object.values(item.keys).forEach((key) => used.add(key));
     }
-  }
-  function regenerateFtlKeys(draft, mode) {
-    const items = allVariants(draft);
-    const id = scenarioId(draft);
-    const used = new Set(draft.reserved);
     const renamed = /* @__PURE__ */ new Map();
-    const previous = items.map((item) => ({ ...item.keys }));
-    for (const item of items) {
-      if (item.autoCode) continue;
-      item.originalKeys ??= Object.values(item.keys).filter((key) => used.has(key));
-      if (mode === "title") {
-        for (const key of item.originalKeys) used.delete(key);
-        for (const key of Object.values(item.keys)) used.delete(key);
-      } else {
-        for (const key of Object.values(item.keys)) used.add(key);
-      }
-    }
-    for (const item of items) {
-      if (item.autoCode) {
-        if (mode === "random") item.autoCode = randomCode();
-        continue;
-      }
-      const generate = mode === "title" ? titleGenerator(item.text.name) : randomCode;
-      const keys = allocateKeys(used, id, generate);
+    for (const item of changed) {
+      const keys = allocateKeys(used, id, item.translatedName ?? item.text.name);
       for (const field2 of TEXT_FIELDS) {
         used.add(keys[field2]);
         const old = item.keys[field2];
-        if (field2 === "infoOOC" && standardOocLocale(item.text[field2]) && isDefaultKey(old)) continue;
-        if (!renamed.has(old)) renamed.set(old, keys[field2]);
-        const next = renamed.get(old);
-        if (next === old) continue;
-        if (item.text[field2] === null) {
+        if (item.locked) {
+          if (!renamed.has(old)) renamed.set(old, keys[field2]);
+          keys[field2] = renamed.get(old);
+        }
+        if (item.text[field2] === null && old !== keys[field2]) {
           item.pending ??= {};
           item.pending[field2] ??= old;
         }
-        item.keys[field2] = next;
       }
+      item.keys = keys;
+      item.generatedFor = id;
     }
-    syncFtlKeys(draft, mode);
-    return items.some((item, index) => TEXT_FIELDS.some((field2) => item.keys[field2] !== previous[index][field2]));
   }
-  function freezeExport(draft, history = []) {
-    freezeId(draft);
-    const published = /* @__PURE__ */ new Map();
+  function unlockTitle(draft, item) {
+    if (!item) {
+      draft.fixedId = "";
+      return;
+    }
+    item.locked = false;
+    delete item.translatedName;
+  }
+  function applyTranslations(draft, translations) {
+    const translated = (title) => translations.get(title.trim()) ?? title.trim();
+    draft.fixedId = availableId(draft, translated(draft.title));
     for (const item of allVariants(draft)) {
-      if (!item.autoCode) continue;
-      item.autoCode = null;
-      published.set(item.uid, item.keys);
+      item.locked = true;
+      item.translatedName = translated(item.text.name);
+      item.generatedFor = null;
     }
-    const keys = [...published.values()].flatMap((group) => Object.values(group));
-    draft.reserved = [.../* @__PURE__ */ new Set([...draft.reserved, ...keys])];
-    for (const snapshot of history) {
-      if (snapshot.suffix !== draft.suffix) continue;
-      snapshot.fixedId = draft.fixedId;
-      snapshot.reserved = [.../* @__PURE__ */ new Set([...snapshot.reserved, ...keys])];
-      for (const item of allVariants(snapshot)) {
-        if (!published.has(item.uid)) continue;
-        item.keys = { ...published.get(item.uid) };
-        item.autoCode = null;
-      }
-    }
-  }
-  function generatedCode(keys) {
-    return /(?:^|-)([a-z2-7]{12})$/.exec(stemFromName(keys))?.[1];
+    syncFtlKeys(draft);
   }
   function restoreMissingKeys(draft, item, imported) {
-    item.autoCode = null;
+    item.locked = true;
+    item.originalKeys = TEXT_FIELDS.map((field2) => imported[field2]).filter(Boolean);
     const stem = stemFromName(imported);
     if (!stem || imported.description !== keysForStem(stem).description) return;
-    const id = scenarioId(draft);
-    const code = stem.startsWith(id + "-") ? stem.slice(id.length + 1) : stem;
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(code)) return;
-    const keys = keysForStem(`${id}-${code}`);
-    const used = /* @__PURE__ */ new Set([...draft.reserved, ...allVariants(draft).flatMap((i) => Object.values(i.keys))]);
+    const keys = keysForStem(stem);
+    const used = occupied(draft);
     for (const field2 of TEXT_FIELDS) {
       if (imported[field2] === void 0 && !used.has(keys[field2])) item.keys[field2] = keys[field2];
     }
   }
   function createIntention(draft) {
-    const keys = createKeys(draft);
+    const keys = allocateKeys(occupied(draft), scenarioId(draft), "");
     return {
-      uid: randomCode(),
+      uid: newUid(),
       keys,
-      autoCode: generatedCode(keys),
+      locked: false,
       text: Object.fromEntries(TEXT_FIELDS.map((f) => [f, ""])),
       weight: DEFAULT_WEIGHT,
       explicitWeight: false,
@@ -892,7 +853,7 @@
   }
   function blankSlot(id) {
     return {
-      uid: randomCode(),
+      uid: newUid(),
       id,
       required: true,
       skipChance: "",
@@ -913,7 +874,6 @@
   function createEmptyDraft() {
     const draft = {
       title: "",
-      suffix: randomCode(8).toUpperCase(),
       fixedId: "",
       weight: DEFAULT_WEIGHT,
       category: "Neutral",
@@ -930,13 +890,14 @@
     for (const slot of raw.slots) {
       if (!slot.intentions.some((i) => i.uid === slot.active)) slot.active = slot.intentions[0]?.uid;
       for (const item of slot.intentions) {
-        if (item.autoCode !== void 0 || raw.fixedId || raw.reserved.length) continue;
-        const code = generatedCode(item.keys);
-        const stem = stemFromName(item.keys);
-        if (code && Object.entries(keysForStem(stem)).every(([f, key]) => item.keys[f] === key))
-          item.autoCode = code;
+        item.locked ??= item.autoCode === null || !item.autoCode && !!raw.fixedId;
+        if (item.locked && !item.translatedName)
+          item.originalKeys ??= Object.values(item.keys).filter((key) => raw.reserved.includes(key));
+        delete item.autoCode;
       }
     }
+    delete raw.suffix;
+    syncFtlKeys(raw);
     return raw;
   }
   function createCondition(scope, field2) {
@@ -944,7 +905,7 @@
     field2 ??= Object.keys(fields)[0];
     const meta = fields[field2];
     const key = meta.type === "list" ? [] : meta.type === "map" ? [{ job: "", count: "" }] : "";
-    return { uid: randomCode(), field: field2, operator: meta.ops[0], required: true, key, source: "" };
+    return { uid: newUid(), field: field2, operator: meta.ops[0], required: true, key, source: "" };
   }
   function textReferences(text) {
     return Array.from((text ?? "").matchAll(/\{([^{}]*)\}/g), (match) => {
@@ -989,7 +950,7 @@
     slot.id = name;
   }
   var isDefaultKey = (key) => /-ooc-info-(ru|en)(-\d+)?$/.test(key);
-  function separateOoc(draft, item, value, mode) {
+  function separateOoc(draft, item, value) {
     const current = item.keys.infoOOC;
     if (!isDefaultKey(current)) {
       if (!standardOocLocale(item.text.infoOOC) && !standardOocLocale(value)) return;
@@ -1000,11 +961,11 @@
     const key = stem && keysForStem(stem).infoOOC;
     if (key && !draft.reserved.includes(key) && !allVariants(draft).some((i) => Object.values(i.keys).includes(key)))
       item.keys.infoOOC = key;
-    else detachKey(draft, item, "infoOOC", mode);
+    else detachKey(draft, item, "infoOOC");
   }
-  function setText(draft, item, field2, value, mode = "title") {
-    if (field2 === "infoOOC" && !item.autoCode && value !== item.text[field2])
-      separateOoc(draft, item, value, mode);
+  function setText(draft, item, field2, value) {
+    if (field2 === "infoOOC" && item.locked && value !== item.text[field2])
+      separateOoc(draft, item, value);
     for (const variant of allVariants(draft)) {
       for (const f of TEXT_FIELDS) {
         if (variant.keys[f] === item.keys[field2]) {
@@ -1021,38 +982,34 @@
     done: ["Готово", "Done"],
     uiLanguage: ["Язык интерфейса", "Interface language"],
     theme: ["Тема оформления", "Theme"],
-    keyMode: ["Способ формирования FTL-ключей", "FTL key generation"],
-    keyStructure: [
-      "FTL-ключ связывает поле в YAML с текстом в FTL. В ключ входят ID сценария, код намерения и обозначение поля.",
-      "An FTL key links a YAML field to its text in FTL. It includes the scenario ID, intention code and field suffix."
+    editTitle: ["Изменить", "Edit"],
+    editScenarioConfirm: [
+      "Разрешить изменение названия сценария? Редактор пересчитает ID и созданные им ключи по названию. Импортированные ключи сохранятся. Обновите ссылки в других файлах.",
+      "Edit the scenario title? The editor will recalculate its ID and generated keys from the title. Imported keys will stay unchanged. Update references in other files."
     ],
-    randomKeys: ["Случайный код", "Random code"],
-    randomKeysHint: [
-      "Каждое намерение получает случайный код из 12 символов. При смене названия код сохраняется.",
-      "Each intention gets a random 12-character code. Renaming the intention keeps the code."
+    editNameConfirm: [
+      "Разрешить изменение названия? Редактор заново сформирует ключи этого намерения по названию. Сохраните YAML и FTL вместе.",
+      "Edit the title? The editor will rebuild this intention’s keys from its title. Save YAML and FTL together."
     ],
-    titleKeys: ["Транслитерация", "Transliteration"],
-    titleKeysHint: [
-      "Редактор записывает название намерения латиницей и соединяет слова дефисами. Если код занят, добавляет номер, например staryy-dolg-2.",
-      "The editor transliterates the intention title into lowercase Latin letters and joins words with hyphens. If the code is taken, it adds a number, for example old-debt-2."
+    translate: ["Перевести идентификаторы", "Translate identifiers"],
+    translateHint: [
+      "Перевести названия сценария и намерений на английский для формирования ID и FTL-ключей. Исходные тексты останутся без изменений.",
+      "Translate the scenario and intention titles into English to generate the scenario ID and FTL keys. The original texts will stay unchanged."
     ],
-    keyExample: ["Старый долг", "Old debt"],
-    keyModeHint: [
-      "Выбранный способ сразу применяется к новым намерениям. Чтобы обновить импортированные или уже экспортированные ключи, нажмите «Перегенерировать FTL-ключи».",
-      "New intentions use this method immediately. To update imported or previously exported keys, select “Regenerate FTL keys”."
+    translateConfirm: [
+      "Отправить русские названия сценария и намерений в MyMemory? Редактор заменит ID и ключи, в том числе импортированные, и зафиксирует их. Тексты не изменятся. Сохраните YAML и FTL вместе.",
+      "Send Russian scenario and intention titles to MyMemory? This replaces and locks the ID and keys, including imported ones. Texts stay unchanged. Save YAML and FTL together."
     ],
-    regenerateKeys: ["Перегенерировать FTL-ключи", "Regenerate FTL keys"],
-    regenerateConfirm: [
-      "Перегенерировать FTL-ключи всех намерений в режиме «{mode}»? Тексты и ID сценария сохранятся. После этого сохраните YAML и FTL вместе.",
-      "Regenerate FTL keys for all intentions using “{mode}”? The texts and scenario ID will stay the same. Save both YAML and FTL afterward."
+    translateNote: ["Перевод на английский – в разделе «Экспорт».", "English translation is available under Export."],
+    translating: ["Переводим названия · {n} из {total}", "Translating titles · {n} of {total}"],
+    translated: ["ID и ключи обновлены. Сохраните YAML и FTL вместе.", "ID and keys updated. Save YAML and FTL together."],
+    translateMissing: ["Сначала заполните все названия или подключите FTL с текстами.", "Enter all titles or load the FTL texts first."],
+    translateQuota: ["Лимит переводов MyMemory исчерпан.", "MyMemory translation quota reached."],
+    translateFailed: ["Не удалось получить перевод от MyMemory. Попробуйте позже.", "MyMemory could not translate the titles. Try again later."],
+    translateManual: [
+      "ID и ключи сохранены без изменений. Если транслитерация не подходит, переведите названия в любом переводчике и введите их на английском в поля «Название сценария» и «Название».",
+      "ID and keys are unchanged. If transliteration doesn’t suit you, use any translator and enter English titles in the scenario and intention title fields."
     ],
-    missingNamesHint: [
-      "Для намерений без названия редактор подставит код variant. Чтобы использовать исходные названия, сначала импортируйте FTL.",
-      "The editor will use the code variant for missing titles. Import the FTL file first to use the original titles."
-    ],
-    regenerate: ["Перегенерировать", "Regenerate"],
-    keysRegenerated: ["FTL-ключи обновлены. Сохраните YAML и FTL вместе.", "FTL keys updated. Save YAML and FTL together."],
-    keysUnchanged: ["FTL-ключи уже соответствуют выбранному способу", "FTL keys already match the selected method"],
     light: ["Светлая", "Light"],
     dark: ["Тёмная", "Dark"],
     import: ["Импортировать", "Import"],
@@ -1061,13 +1018,10 @@
     redo: ["Повторить действие", "Redo"],
     scenario: ["Сценарий", "Scenario"],
     title: ["Название сценария", "Scenario title"],
-    titleNote: [
-      "Название используется для формирования ID сценария и не отображается в игре.",
-      "The editor uses this title to generate the scenario ID. Players won’t see the title in the game."
-    ],
+    titleNote: ["Название не отображается в игре.", "Players won’t see the scenario title."],
     titleHint: [
-      "Редактор записывает название латиницей без пробелов (до 24 символов). Чтобы различать сценарии с одинаковым названием, он добавляет 8 случайных символов.\n\n«Долг капитана» → DolgKapitana7M4K2P6T\n\nПосле первого экспорта смена названия не меняет ID.",
-      "The editor transliterates the title, removes spaces and keeps up to 24 characters. It adds 8 random characters to distinguish scenarios with the same title.\n\n“Captain’s Debt” → CaptainSDebt7M4K2P6T\n\nAfter the first export, renaming the scenario keeps its ID."
+      "Редактор записывает название латиницей без пробелов. Например, «Долг капитана» → DolgKapitana. ID содержит до 100 символов. После перевода или импорта изменить название можно с подтверждением.",
+      "The editor joins the title words in Latin letters, for example Captain’s Debt → CaptainsDebt. IDs contain up to 100 characters. Editing an imported or translated title requires confirmation."
     ],
     titleExample: ["Например, Долг капитана", "For example, Captain’s Debt"],
     category: ["Категория", "Category"],
@@ -1473,20 +1427,6 @@
       window.localStorage.setItem(THEME_STORAGE_KEY, theme === "dark" ? "dark" : "light");
     } catch (error) {
       console.warn("Failed to save IntentionEditor theme:", error);
-    }
-  }
-  function loadKeyMode() {
-    try {
-      return window.localStorage.getItem(KEY_MODE_STORAGE_KEY) === "random" ? "random" : "title";
-    } catch {
-      return "title";
-    }
-  }
-  function saveKeyMode(mode) {
-    try {
-      window.localStorage.setItem(KEY_MODE_STORAGE_KEY, mode);
-    } catch (error) {
-      console.warn("Failed to save IntentionEditor key mode:", error);
     }
   }
 
@@ -7927,8 +7867,15 @@ ${end.comment}` : end.comment;
     const used = new Set(draft.reserved);
     const items = allVariants(draft);
     const shared = /* @__PURE__ */ new Map();
+    const imported = /* @__PURE__ */ new Map();
     for (const item of items) {
-      if (standardOocLocale(item.text.infoOOC)) used.delete(item.keys.infoOOC);
+      const locale = standardOocLocale(item.text.infoOOC);
+      if (!locale) continue;
+      const key = item.keys.infoOOC;
+      if (item.locked && !item.translatedName && item.originalKeys?.includes(key)) {
+        imported.set(item, key);
+        if (!shared.has(locale)) shared.set(locale, key);
+      } else used.delete(key);
     }
     for (const item of items) {
       for (const field2 of TEXT_FIELDS) {
@@ -7938,12 +7885,12 @@ ${end.comment}` : end.comment;
     for (const item of items) {
       const locale = standardOocLocale(item.text.infoOOC);
       if (!locale || shared.has(locale)) continue;
-      const base = `intentions-${scenarioId(draft)}-ooc-info-${locale}`;
+      const base = `intentions-${scenarioId(draft).slice(0, 100)}-ooc-info-${locale}`;
       let key = base;
       for (let n = 2; used.has(key); n++) key = base + "-" + n;
       shared.set(locale, key);
     }
-    return (item, field2) => field2 === "infoOOC" ? shared.get(standardOocLocale(item.text[field2])) ?? item.keys[field2] : item.keys[field2];
+    return (item, field2) => field2 === "infoOOC" ? imported.get(item) ?? shared.get(standardOocLocale(item.text[field2])) ?? item.keys[field2] : item.keys[field2];
   }
   function scenarioYaml(draft, keyFor) {
     let invalid = false;
@@ -8043,11 +7990,8 @@ ${doc.toString({ lineWidth: 0 })}`;
   }
   function buildExportArtifacts(draft) {
     const scenario = scenarioId(draft);
-    const stale = allVariants(draft).find((item) => item.autoCode && !item.keys.name.startsWith(`intentions-${scenario}-`));
-    if (stale) {
-      draft = structuredClone(draft);
-      syncFtlKeys(draft, stale.keys.name.endsWith(`-${stale.autoCode}-name`) ? "random" : "title");
-    }
+    draft = structuredClone(draft);
+    syncFtlKeys(draft);
     const id = scenario.replace(/[^a-zA-Z0-9_-]/g, "_");
     const keyFor = exportKeys(draft);
     return {
@@ -8152,8 +8096,8 @@ ${doc.toString({ lineWidth: 0 })}`;
         "scenario-title",
         "title",
         draft.title,
-        `placeholder="${tr("titleExample")}" aria-describedby="scenario-title-note"`
-      ) + `<small id="scenario-title-note">${tr("titleNote")}</small>`, tr("titleHint"))}
+        `placeholder="${tr("titleExample")}" aria-describedby="scenario-title-note" ${draft.fixedId ? "readonly" : ""}`
+      ) + titlePreview(), tr("titleHint"), draft.fixedId ? button("edit-title", tr("editTitle"), "", "compact") : "")}
         ${field("scenario-category", tr("category"), picker)}
         ${restricted("scenario-weight", "weight", "weight", draft.weight)}
       </div>
@@ -8245,19 +8189,28 @@ ${doc.toString({ lineWidth: 0 })}`;
       </div>
     </div>`;
     }
+    function titlePreview(item) {
+      const translated = item ? item.translatedName : draft.fixedId && allVariants(draft).every((i) => i.translatedName);
+      const hint = locale === "ru" && !translated ? tr("translateNote") : "";
+      return `<small class="title-preview" id="${item ? controlId(item, "name") : "scenario-title"}-note">
+      ${item ? "FTL" : "ID"} · <code data-preview-id="${item?.uid ?? "scenario"}"></code>
+      ${item ? "" : tr("titleNote")} ${hint}</small>`;
+    }
     function textControl(item, key) {
       const id = controlId(item, key);
       const value = item.text[key];
-      const attrs = `data-text="${key}" placeholder="${escapeHtml(tr(value === null ? "missing" : key + "Example"))}"`;
+      const locked = key === "name" && item.locked;
+      const attrs = `${locked ? "readonly" : ""} ${key === "name" ? `aria-describedby="${id}-note"` : ""} data-text="${key}" placeholder="${escapeHtml(tr(value === null ? "missing" : key + "Example"))}"`;
       const single = ["name", "author"].includes(key) && !value?.includes("\n");
       const control = single ? input(id, "text", value, attrs) : `<textarea id="${id}" data-bind="text" ${attrs} rows="${key === "description" ? 4 : 2}">${escapeHtml(value)}</textarea>`;
       const count = key === "infoOOC" && standardOocLocale(value) ? 1 : uses.get(item.keys[key]);
       const actions = `<div class="text-tools">
-      ${count > 1 ? button("detach", tr("shared", { n: count }), `data-field="${key}" title="${tr("detach")}"`, "compact") : ""}
+      ${locked ? button("edit-title", tr("editTitle"), "", "compact") : ""}
+      ${!locked && count > 1 ? button("detach", tr("shared", { n: count }), `data-field="${key}" title="${tr("detach")}"`, "compact") : ""}
       ${key === "infoOOC" ? button("default", tr("standard"), "", "compact") : ""}
       ${key === "description" || key === "infoMaterials" ? button("token", "{ … }", `data-field="${key}" title="${tr("insert")}" aria-label="${tr("insert")}"`, "compact token") : ""}
     </div>`;
-      return field(id, tr(key) + (["name", "description"].includes(key) ? " *" : ""), control, "", actions);
+      return field(id, tr(key) + (["name", "description"].includes(key) ? " *" : ""), control + (key === "name" ? titlePreview(item) : ""), "", actions);
     }
     function tabs(slot) {
       const items = slot.intentions;
@@ -8347,13 +8300,69 @@ ${doc.toString({ lineWidth: 0 })}`;
   }
   function exportView(artifacts, validation, locale) {
     const tr = (key) => t(locale, key);
-    return `<div class="section-header"><h2>${tr("export")}</h2><small>${tr("onlyOne")}</small></div>
+    return `<div class="section-header"><h2>${tr("export")}</h2>${locale === "ru" ? `<div class="translate-tools">
+      <button type="button" class="button-prominent" data-action="translate" aria-describedby="translate-hint">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 5h12M8 2v3m4 0c-1 5-4 9-9 12M5 8c1 3 3 5.5 6 7.5M12 22l5-12 5 12m-8.5-4h7"/>
+        </svg>${escapeHtml(tr("translate"))}
+      </button>
+      <span class="help-icon" tabindex="0" role="img" aria-label="${escapeHtml(tr("translateHint"))}"
+        data-tooltip="${escapeHtml(tr("translateHint"))}">i</span>
+      <span id="translate-hint" hidden>${escapeHtml(tr("translateHint"))}</span>
+    </div>` : `<small>${tr("onlyOne")}</small>`}</div>
     <div class="preview-grid">${Object.entries(artifacts).map(([key, artifact]) => {
       const attrs = `data-kind="${key}" ${artifact.content !== null && (key === "ftl" ? validation.canFtl : validation.canYaml) ? "" : "disabled"}`;
       return `<div class="field"><strong>${key === "scenario" ? "YAML" : "FTL"}</strong>
         <code>${escapeHtml(artifact.filename)}</code><div class="button-row">${button("copy", tr("copy"), attrs)}${button("download", tr("download"), attrs, "button-prominent")}</div>
         <textarea id="preview-${key}" readonly spellcheck="false" aria-label="${key}">${escapeHtml(artifact.content ?? tr("previewBlocked"))}</textarea></div>`;
     }).join("")}</div>`;
+  }
+
+  // js/translator.js
+  var COOLDOWN = 3e3;
+  var cache = /* @__PURE__ */ new Map();
+  async function translateName(title, signal) {
+    const text = Array.from(title).slice(0, 100).join("");
+    if (!/[а-яё]/i.test(text)) return text;
+    if (cache.has(text)) return cache.get(text);
+    const params = new URLSearchParams({ q: text, langpair: "ru|en", de: "intentioneditor@gmail.com" });
+    const request = new AbortController();
+    const cancel = () => request.abort();
+    const timeout = setTimeout(cancel, 1e4);
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      const response = await fetch("https://api.mymemory.translated.net/get?" + params, {
+        signal: request.signal,
+        credentials: "omit",
+        referrerPolicy: "no-referrer"
+      });
+      if (response.status === 429) throw Error("quota");
+      if (!response.ok) throw Error("unavailable");
+      const result = await response.json();
+      const value = result.responseData?.translatedText;
+      if (result.quotaFinished === true || Number(result.responseStatus) === 429 || /^(MYMEMORY WARNING|YOU USED ALL AVAILABLE)/i.test(value)) throw Error("quota");
+      if (Number(result.responseStatus) !== 200 || typeof value !== "string" || !/[a-z]/i.test(value) || /[а-яё]/i.test(value)) throw Error("unavailable");
+      const translated = value.trim().replace(/&(?:#39|apos|#x27);/gi, "'").replace(/&(?:amp|quot);/gi, " ");
+      cache.set(text, translated);
+      return translated;
+    } finally {
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", cancel);
+    }
+  }
+  async function translateTitles(draft, signal, progress = () => {
+  }) {
+    const names = /* @__PURE__ */ new Set([draft.title.trim(), ...allVariants(draft).map((item) => item.text.name?.trim())]);
+    if ([...names].some((name) => !name)) throw Error("missing");
+    const result = /* @__PURE__ */ new Map();
+    for (const name of names) {
+      signal.throwIfAborted();
+      progress(result.size + 1, names.size);
+      result.set(name, await translateName(name, signal));
+    }
+    signal.throwIfAborted();
+    return result;
   }
 
   // js/importers.js
@@ -8393,7 +8402,7 @@ ${doc.toString({ lineWidth: 0 })}`;
         const source = item.pending?.[field2];
         const key = messages2.has(source) ? source : item.keys[field2];
         if (messages2.has(key) && (replace || item.text[field2] === null)) {
-          if (key === item.keys[field2]) item.autoCode = null;
+          if (key === item.keys[field2]) item.locked = true;
           item.text[field2] = messages2.get(key);
           if (item.pending) delete item.pending[field2];
           count++;
@@ -8495,7 +8504,7 @@ ${doc.toString({ lineWidth: 0 })}`;
         repairs.push(problem(node, operator + " → " + corrected));
         operator = corrected;
       }
-      const rule = { uid: randomCode(), field: field2, operator, required: node.required ?? true, source: "", key: "" };
+      const rule = { uid: newUid(), field: field2, operator, required: node.required ?? true, source: "", key: "" };
       if (scope === "preEntries") {
         if (node.key !== void 0) {
           check(!hasNonFinite(node.key), node, "key");
@@ -8613,7 +8622,7 @@ ${doc.toString({ lineWidth: 0 })}`;
     box.showModal();
     return box;
   }
-  function openSettings(state, update, regenerate) {
+  function openSettings(state, update) {
     const tr = (key) => t(state.locale, key);
     const box = modal(state.locale, tr("settings"), '<div class="settings-body"></div>');
     const body = box.querySelector(".settings-body");
@@ -8626,28 +8635,13 @@ ${doc.toString({ lineWidth: 0 })}`;
         id === state[action] ? "is-active" : ""
       )).join("")}</div></div>`;
     }
-    function mode(value, code) {
-      return `<label class="key-choice">
-      <input type="radio" name="keyMode" value="${value}" ${state.keyMode === value ? "checked" : ""}>
-      <span><strong>${tr(value + "Keys")}</strong><small>${tr(value + "KeysHint")}</small>
-        <code>intentions-${escapeHtml(scenarioId(state.draft))}-<strong>${code}</strong>-name = ${tr("keyExample")}</code></span>
-    </label>`;
-    }
     function draw() {
       box.setAttribute("aria-label", tr("settings"));
       box.querySelector("h2").textContent = tr("settings");
       box.querySelector(".dismiss").setAttribute("aria-label", tr("close"));
       body.innerHTML = `${toggle(tr("uiLanguage"), "locale", [["ru", "RU"], ["en", "EN"]])}
       ${toggle(tr("theme"), "theme", [["light", tr("light")], ["dark", tr("dark")]])}
-      <fieldset class="key-options">
-        <legend>${tr("keyMode")}</legend>
-        <small>${tr("keyStructure")}</small>
-        ${mode("title", titleStem(tr("keyExample")))}
-        ${mode("random", "7m4k2p6tx3qw")}
-        <small>${tr("keyModeHint")}</small>
-      </fieldset>
       <div class="dialog-actions">
-        ${button("regenerate-keys", tr("regenerateKeys"))}
         ${button("done", tr("done"), "", "button-prominent")}
       </div>`;
     }
@@ -8656,24 +8650,36 @@ ${doc.toString({ lineWidth: 0 })}`;
       if (!control) return;
       const { action, value } = control.dataset;
       if (action === "done") return box.close();
-      if (action === "regenerate-keys") {
-        const mode2 = tr(state.keyMode + "Keys");
-        let message = t(state.locale, "regenerateConfirm", { mode: mode2 });
-        if (state.keyMode === "title" && allVariants(state.draft).some((item) => item.text.name === null))
-          message += " " + tr("missingNamesHint");
-        return confirmChange(state.locale, message, "regenerate", () => {
-          box.close();
-          regenerate();
-        });
-      }
       if (state[action] === value) return;
       update(action, value);
       draw();
       body.querySelector(`[data-action="${action}"][aria-pressed="true"]`).focus({ preventScroll: true });
     };
-    body.onchange = (event) => update("keyMode", event.target.value);
     draw();
     return box;
+  }
+  function translationDialog(locale, controller) {
+    const box = modal(locale, t(locale, "translate"), `<p role="status"></p>
+    <div class="dialog-actions">${button("cancel", t(locale, "cancel"))}</div>`);
+    const close = box.querySelector('[data-action="cancel"]');
+    close.onclick = () => box.close();
+    box.addEventListener("close", () => controller.abort(), { once: true });
+    const status = box.querySelector("p");
+    return {
+      progress(n, total) {
+        status.textContent = t(locale, "translating", { n, total });
+      },
+      fail(quota) {
+        status.textContent = t(locale, quota ? "translateQuota" : "translateFailed") + " " + t(locale, "translateManual");
+        close.textContent = t(locale, "close");
+      },
+      get open() {
+        return box.open;
+      },
+      close() {
+        box.close();
+      }
+    };
   }
   function confirmChange(locale, message, action, callback, affected = []) {
     const box = modal(locale, t(locale, "confirm"), `<p>${escapeHtml(message)}</p>
@@ -8829,7 +8835,6 @@ ${doc.toString({ lineWidth: 0 })}`;
       draft: saved ?? createEmptyDraft(),
       locale: loadLocale(),
       theme: loadTheme(),
-      keyMode: loadKeyMode(),
       sort: "priority",
       collapsed: /* @__PURE__ */ new Set(),
       roundOpen: true
@@ -8837,6 +8842,7 @@ ${doc.toString({ lineWidth: 0 })}`;
     const undo = [], redo = [];
     const reviewed = /* @__PURE__ */ new Set();
     let editing = null;
+    let nextTranslation = 0;
     let previousEdit, timer, artifacts;
     const tr = (key, p) => t(state.locale, key, p);
     const toast = document.createElement("div");
@@ -8912,7 +8918,7 @@ ${doc.toString({ lineWidth: 0 })}`;
       return { slot, item, scope, rules, rule, tab, index: Number(element.dataset.index) };
     }
     function reviewDraft() {
-      syncFtlKeys(state.draft, state.keyMode);
+      syncFtlKeys(state.draft);
       state.validation = validateDraft(state.draft, state.locale);
       return state.validation;
     }
@@ -8924,6 +8930,11 @@ ${doc.toString({ lineWidth: 0 })}`;
       artifacts = buildExportArtifacts(draft);
       query(".validation-section").innerHTML = checksView(result, locale);
       query(".export-section").innerHTML = exportView(artifacts, result, locale);
+      updateTranslateButton();
+      const previews = new Map(allVariants(draft).map((item) => [item.uid, item.keys.name]));
+      previews.set("scenario", scenarioId(draft));
+      for (const code of root2.querySelectorAll("[data-preview-id]"))
+        code.textContent = previews.get(code.dataset.previewId);
       action("undo").disabled = !undo.length;
       action("redo").disabled = !redo.length;
       for (const slot of draft.slots) {
@@ -8987,7 +8998,6 @@ ${doc.toString({ lineWidth: 0 })}`;
       if (!(kind === "scenario" ? state.validation.canYaml : state.validation.canFtl)) return;
       const { content, filename } = artifacts[kind];
       if (content === null) return;
-      const draft = state.draft;
       if (copy) {
         try {
           await navigator.clipboard.writeText(content);
@@ -9004,8 +9014,6 @@ ${doc.toString({ lineWidth: 0 })}`;
         anchor.click();
         setTimeout(() => URL.revokeObjectURL(url), 1e3);
       }
-      freezeExport(draft, [...undo, ...redo]);
-      saveDraft(state.draft);
       notify(tr(copy ? "copied" : "downloaded"));
     }
     function confirmDelete(name, callback, message) {
@@ -9013,7 +9021,7 @@ ${doc.toString({ lineWidth: 0 })}`;
     }
     function editText(item, field2, value, caret) {
       const id = controlId(item, field2);
-      change(() => setText(state.draft, item, field2, value, state.keyMode), "", id);
+      change(() => setText(state.draft, item, field2, value), "", id);
       if (caret !== void 0) byId(id)?.setSelectionRange(caret, caret);
     }
     function switchTab(slot, uid) {
@@ -9021,6 +9029,29 @@ ${doc.toString({ lineWidth: 0 })}`;
       previousEdit = null;
       render();
       byId("tab-" + uid).focus({ preventScroll: true });
+    }
+    function updateTranslateButton() {
+      const button2 = action("translate");
+      if (button2) button2.disabled = Date.now() < nextTranslation;
+    }
+    async function translate() {
+      if (state.locale !== "ru" || Date.now() < nextTranslation) return;
+      nextTranslation = Date.now() + COOLDOWN;
+      updateTranslateButton();
+      setTimeout(updateTranslateButton, COOLDOWN);
+      const controller = new AbortController();
+      const dialog = translationDialog(state.locale, controller);
+      const draft = state.draft;
+      let translations;
+      try {
+        translations = await translateTitles(draft, controller.signal, dialog.progress);
+      } catch (error) {
+        if (dialog.open) dialog.fail(error.message === "quota");
+        return;
+      }
+      if (!dialog.open || draft !== state.draft) return;
+      dialog.close();
+      change(() => applyTranslations(draft, translations), tr("translated"));
     }
     function handleClick(event) {
       const el = event.target.closest("[data-action]");
@@ -9034,16 +9065,23 @@ ${doc.toString({ lineWidth: 0 })}`;
           return travel(undo, redo);
         case "redo":
           return travel(redo, undo);
+        case "edit-title":
+          return confirmChange(
+            state.locale,
+            tr(item ? "editNameConfirm" : "editScenarioConfirm"),
+            "editTitle",
+            () => change(() => unlockTitle(draft, item), "", item ? controlId(item, "name") : "scenario-title")
+          );
+        case "translate":
+          if (state.locale !== "ru" || Date.now() < nextTranslation) return;
+          if (!draft.title.trim() || allVariants(draft).some((i) => !i.text.name?.trim())) return notify(tr("translateMissing"));
+          return confirmChange(state.locale, tr("translateConfirm"), "translate", translate);
         case "settings": {
           const box = openSettings(state, (key, selected) => {
             state[key] = selected;
-            const save = { locale: saveLocale, theme: saveTheme, keyMode: saveKeyMode };
+            const save = { locale: saveLocale, theme: saveTheme };
             save[key](selected);
             render();
-          }, () => {
-            const candidate = structuredClone(state.draft);
-            if (!regenerateFtlKeys(candidate, state.keyMode)) return notify(tr("keysUnchanged"));
-            change(() => state.draft = candidate, tr("keysRegenerated"));
           });
           box.addEventListener("close", () => action("settings").focus({ preventScroll: true }), { once: true });
           return;
@@ -9145,7 +9183,7 @@ ${doc.toString({ lineWidth: 0 })}`;
           return;
         }
         case "detach":
-          return change(() => detachKey(draft, item, field2, state.keyMode));
+          return change(() => detachKey(draft, item, field2));
       }
     }
     const acceptInput = guardInputs(root2, (el) => {
@@ -9158,14 +9196,14 @@ ${doc.toString({ lineWidth: 0 })}`;
     function handleInput(event) {
       const el = event.target;
       const { bind, text } = el.dataset;
-      if (!bind || el.tagName === "SELECT" || el.type === "checkbox" || !acceptInput(event)) return;
+      if (!bind || el.readOnly || el.tagName === "SELECT" || el.type === "checkbox" || !acceptInput(event)) return;
       editing = el;
       const { slot, item, rule, index } = context(el);
       const draft = state.draft;
       remember(el.id);
       switch (bind) {
         case "text":
-          setText(draft, item, text, el.value, state.keyMode);
+          setText(draft, item, text, el.value);
           syncTexts();
           break;
         case "title":

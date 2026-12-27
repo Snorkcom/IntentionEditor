@@ -644,29 +644,43 @@ intentions-replace-incompetent-head-description = Ваш глава — { target
 
 | ID | Наименование |
 |---|---|
-|hasMindshield| **Имплант защиты разума** |
-| Accentless | Без акцента |
-| Blindness | Слепота |
-| French Accent | Французский акцент |
-| Frontal Lisp | Шепелявость |
-| German Accent | Немецкий акцент |
-| Hemophilia | Гемофилия |
-| Impaired Mobility | Ограниченная подвижность |
-| Liar | Лжец |
-| Lightweight Drunk | Легко пьянеет |
-| Monochromacy | Монохромия |
-| Muted | Немота |
-| Narcolepsy | Нарколепсия |
-| Pacifist | Пацифист |
-| Pain Numbness | Нечувствительность к боли |
-| Paracusia | Паракузия |
-| Poor Vision | Плохое зрение |
-| Scottish Accent | Шотландский акцент |
-| Snoring | Храп |
-| Social Anxiety | Социальная тревожность |
-| Southern Accent | Южный акцент |
-| Spanish Accent | Испанский акцент |
-| Unrevivable | Неоживляемый |
+| ID компонента | Наименование в игре |
+|---|---|
+| `MindShield` | Имплант защиты разума |
+| `Accentless` | Отсутствие акцента |
+| `PermanentBlindness` | Слепота |
+| `FrenchAccent` | Французский акцент |
+| `FrontalLisp` | Сигматизм |
+| `GermanAccent` | Немецкий акцент |
+| `ImpairedMobility` | Нарушение подвижности |
+| `ReplacementAccent` | Патологический лжец |
+| `LightweightDrunk` | Быстрое опьянение |
+| `BlackAndWhiteOverlay` | Монохромазия |
+| `Muted` | Немота |
+| `Narcolepsy` | Нарколепсия |
+| `Pacified` | Пацифист |
+| `Paracusia` | Паракузия |
+| `PermanentBlindness` | Близорукость |
+| `ReplacementAccent` | Шотландский акцент |
+| `Snoring` | Храп |
+| `StutteringAccent` | Заикание |
+| `SocialAnxiety` | Социофобия |
+| `SouthernAccent` | Диалект юга США |
+| `SpanishAccent` | Испанский акцент |
+| `Unrevivable` | Невозрождаемость |
+| `ReplacementAccent` | Деменция |
+| `ReplacementAccent` | Акцент Богана |
+| `MedievalAccent` | Средневековый акцент |
+| `ReplacementAccent` | Хитрый говор |
+| `ReplacementAccent` | Британский акцент |
+| `LegsParalyzed` | Прикован к инвалидному креслу |
+| `MovementImpaired` | Нарушение походки |
+| `Deaf` | Глухой |
+| `PirateAccent` | Пиратский акцент |
+| `ReplacementAccent` | Ковбойский акцент |
+| `ReplacementAccent` | Итальянский акцент |
+| `UltraVision` | Ультрафиолетовое зрение |
+| `DogVision` | Дейтеранопия |
 
 ### 8.6 Роль антагониста `AntagRoleField`
 
